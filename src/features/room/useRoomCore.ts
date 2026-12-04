@@ -481,9 +481,10 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
           return;
         case 'CHAT_REACT': {
           const { messageId, memberId: who, name, reaction } = message.payload;
+          const on = message.payload.on !== false;
           if (typeof messageId !== 'string' || typeof who !== 'string' || typeof name !== 'string') return;
           if (reaction !== null && !isReactionKey(reaction)) return;
-          setChatMessages((prev) => prev.map((line) => (line.id === messageId ? { ...line, reactions: withReaction(line.reactions, who, name, reaction) } : line)));
+          setChatMessages((prev) => prev.map((line) => (line.id === messageId ? { ...line, reactions: withReaction(line.reactions, who, name, reaction, on) } : line)));
           return;
         }
         case 'CHAT_SEEN': {

@@ -1,6 +1,6 @@
 import { CHAT_EMOTES, emoteSrc } from './chatEmotes';
 import type { ChatEmote } from './chatEmotes';
-import { isReactionKey, REACTION_KEYS } from './reactionKeys';
+import { reactionKeysOf, REACTION_KEYS } from './reactionKeys';
 import type { ChatReactions, ReactionKey } from './reactionKeys';
 
 export { REACTION_KEYS };
@@ -27,9 +27,8 @@ export const reactionLabel = (key: ReactionKey): string => emoteFor(key).label;
 /** Reaction kinds on a message, most used first, with who picked each. */
 export const summarizeReactions = (reactions: ChatReactions | undefined) => {
   const groups = new Map<ReactionKey, string[]>();
-  for (const { name, key } of Object.values(reactions ?? {})) {
-    if (!isReactionKey(key)) continue;
-    groups.set(key, [...(groups.get(key) ?? []), name]);
+  for (const entry of Object.values(reactions ?? {})) {
+    for (const key of reactionKeysOf(entry)) groups.set(key, [...(groups.get(key) ?? []), entry.name]);
   }
   return [...groups.entries()]
     .sort((a, b) => b[1].length - a[1].length || REACTION_KEYS.indexOf(a[0]) - REACTION_KEYS.indexOf(b[0]))

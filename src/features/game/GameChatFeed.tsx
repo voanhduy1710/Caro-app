@@ -24,7 +24,7 @@ export interface GameChatFeedProps {
   /** Answers a live double-down offer drawn in the feed. */
   onAnswerDoubleDown?: (accept: boolean) => void;
   /** Sets this reader's quick reaction to a line; without it lines only show reactions. */
-  onReact?: (message: ChatMessage, key: ReactionKey | null) => void;
+  onReact?: (message: ChatMessage, key: ReactionKey, on: boolean) => void;
   /** This reader's member id, to mark their own reaction. */
   selfId?: string | null;
 }

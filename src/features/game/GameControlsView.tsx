@@ -140,7 +140,7 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
     avatarFor,
     receipt: chatReceipt,
     onAnswerDoubleDown,
-    onReact: onReactChat ? (message, key) => onReactChat(message.id, key) : undefined,
+    onReact: onReactChat ? (message, key, on) => onReactChat(message.id, key, on) : undefined,
     selfId: myChatId,
   });
   const { unreadCount, playChatSound, isBuzzCooldown, handleBuzzClick, setLightboxImage, canBuzz } = chat;

@@ -36,7 +36,7 @@ export interface UseGameChatOptions {
   receipt?: ChatReceipt | null;
   onAnswerDoubleDown?: (accept: boolean) => void;
   /** Sets this reader's quick reaction to a line. Rooms only. */
-  onReact?: (message: ChatMessage, key: ReactionKey | null) => void;
+  onReact?: (message: ChatMessage, key: ReactionKey, on: boolean) => void;
   /** This reader's member id, to mark their own reaction. */
   selfId?: string | null;
 }

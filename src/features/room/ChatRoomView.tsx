@@ -60,7 +60,7 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = (props) => {
     emptyText: t('room.chat.empty'),
     avatarFor: (m) => members.find((member) => member.id === m.senderId)?.profile.avatar,
     receipt,
-    onReact: (message, key) => void room.reactToChat(message.id, key),
+    onReact: (message, key, on) => void room.reactToChat(message.id, key, on),
     selfId: me,
   });
 
