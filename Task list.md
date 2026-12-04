@@ -1,15 +1,15 @@
 # Task list
 
 ## 2026-12-04 — commit, push, deploy (reactions follow-up)
-- ⏳ 1. Commit and push
-- ⏳ 2. Deploy to Vercel
+- ✅ 1. Commit and push: 29d2ed6 (with dbfb643, 10d2387) pushed to origin main on voanhduy1710/Caro-app using the voanhduy1710 gh account (cntt-atino has no access)
+- ✅ 2. Deploy to Vercel: deploy_vercel.ps1 READY, aliased https://caro-app-tau.vercel.app; live bundle index-ChwN0q3R.js has the new reaction code
 
 ## 2026-12-04 — reactions follow-up
-- ✅ 1. Allow multiple reactions (per person, per message): each person can give several kinds; picking a kind again takes only that one back (CHAT_REACT now carries on/off; old single-reaction data still read). Engine test added, vitest 414 passed, tsc/build OK; browser-checked (guest gave Love + Party + Thumbs up, host saw all). Not committed yet
-- ✅ 2. React button always the thumbs-up icon: no longer swaps to your own gif (that caused the doubled gif next to the chip); kinds you gave are ringed in the bar. Browser-checked. Not committed yet
+- ✅ 1. Allow multiple reactions (per person, per message): each person can give several kinds; picking a kind again takes only that one back (CHAT_REACT now carries on/off; old single-reaction data still read). Engine test added, vitest 414 passed, tsc/build OK; browser-checked (guest gave Love + Party + Thumbs up, host saw all). Committed 29d2ed6, pushed, deployed
+- ✅ 2. React button always the thumbs-up icon: no longer swaps to your own gif (that caused the doubled gif next to the chip); kinds you gave are ringed in the bar. Browser-checked. Committed 29d2ed6, pushed, deployed
 
 ## 2026-12-04 — commit, push, deploy
-- ⚠️ 1. Commit and push all changes, including dist (un-ignore it): committed dbfb643 on main (dist un-ignored, 249 dist files added; build + vitest 413 passed). Push to origin FAILED: 403, GitHub account cntt-atino has no write access to voanhduy1710/Caro-app. Not pushed; waiting on which remote/account to use
+- ✅ 1. Commit and push all changes, including dist (un-ignore it): committed dbfb643 on main (dist un-ignored, 249 dist files added; build + vitest 413 passed). First push failed (403 as cntt-atino); pushed later with the voanhduy1710 account
 - ✅ 2. Deploy to Vercel with deploy_vercel.ps1: deployed, READY at https://caro-app-tau.vercel.app (dpl_HHMqzLxS7XdPfPMves3ifhjvjfPW)
 
 ## 2026-12-04 — reaction gifs + Orca check
