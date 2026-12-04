@@ -153,3 +153,49 @@ describe('chat read receipts', () => {
     expect(welcome?.message.type === 'WELCOME' ? welcome.message.payload.chatSeen : null).toEqual({ [playerId]: 'msg1' });
   });
 });
+
+describe('chat reactions', () => {
+  const chat = (state: EngineState, from: string, id: string, now: number) =>
+    applyIntent(state, { type: 'CHAT', payload: { id, text: 'hi' } }, from, now).state;
+  const react = (state: EngineState, from: string, messageId: string, reaction: 'like' | 'love' | null, now: number) =>
+    applyIntent(state, { type: 'CHAT_REACT', payload: { messageId, reaction } }, from, now);
+  const broadcasts = (result: ReturnType<typeof react>) =>
+    result.events.filter((e) => e.kind === 'broadcast' && e.message.type === 'CHAT_REACT');
+
+  const room = () => {
+    const g = hello(fresh(), guest, 'tabguest', 1);
+    const hostId = g.state.host.hostMemberId;
+    return { state: chat(g.state, hostId, 'msg1', 10), hostId, guestId: g.id };
+  };
+
+  it('stores a reaction on the backlog line and relays it to the others', () => {
+    const { state, guestId } = room();
+    const result = react(state, guestId, 'msg1', 'love', 2_000);
+    expect(result.state.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toEqual({ [guestId]: { name: guest.name, key: 'love' } });
+    expect(broadcasts(result)).toEqual([
+      { kind: 'broadcast', message: { type: 'CHAT_REACT', payload: { messageId: 'msg1', memberId: guestId, name: guest.name, reaction: 'love' } }, except: [guestId] },
+    ]);
+  });
+
+  it('takes a reaction back with null', () => {
+    const { state, guestId } = room();
+    const liked = react(state, guestId, 'msg1', 'like', 2_000).state;
+    const undone = react(liked, guestId, 'msg1', null, 3_000);
+    expect(undone.state.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toBeUndefined();
+    expect(broadcasts(undone)).toHaveLength(1);
+  });
+
+  it('drops a reaction to an unknown message or one sent too fast', () => {
+    const { state, guestId } = room();
+    expect(broadcasts(react(state, guestId, 'nosuchmsg', 'like', 2_000))).toEqual([]);
+    const first = react(state, guestId, 'msg1', 'like', 2_000).state;
+    expect(broadcasts(react(first, guestId, 'msg1', 'love', 2_100))).toEqual([]);
+  });
+
+  it('refuses an unknown reaction kind as malformed', async () => {
+    const { isValidIntent } = await import('./protocol');
+    expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'like' })).toBe(true);
+    expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: null })).toBe(true);
+    expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'poop' })).toBe(false);
+  });
+});

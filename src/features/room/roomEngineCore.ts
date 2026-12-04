@@ -5,7 +5,7 @@ import { GRACE_MS, LOST_AFTER_MS, MALFORMED_KICK_COUNT, MALFORMED_WINDOW_MS, STA
 import type { EngineEnv, EngineResult, EngineState, RoomMode, RoomState } from './roomEngineTypes';
 import { bothSeatedAndConnected, findMember, liveClocksAt, nextSeat, occupant, otherSeat, seatOf } from './roomEngineHelpers';
 import { abandonOpening, abortCountdown, bankClocks, cloneState, endGame, expiredClock, finalize, newCtx, pause, reject, removeMember, sendEvent, vacateSeat } from './roomEngineLifecycle';
-import { handleBoardPingClear, handleBoardPing, handleBuzz, handleChat, handleChatSeen, handleClaimDisconnectWin, handleClearSeat, handleCoinCall, handleDiscard, handleDoubleDownAnswer, handleDoubleDownOffer, handleFirstMoveChoice, handleHello, handleKickMember, handleLeaveRoom, handleMove, handleRatingReport, handleRematchAnswer, handleRematchOffer, handleResign, handleTakeSeat, handleTease, handleUndoAnswer, handleUndoRequest, handleUpdateSettings, refundedBankAt } from './roomEngineHandlers';
+import { handleBoardPingClear, handleBoardPing, handleBuzz, handleChat, handleChatSeen, handleChatReact, handleClaimDisconnectWin, handleClearSeat, handleCoinCall, handleDiscard, handleDoubleDownAnswer, handleDoubleDownOffer, handleFirstMoveChoice, handleHello, handleKickMember, handleLeaveRoom, handleMove, handleRatingReport, handleRematchAnswer, handleRematchOffer, handleResign, handleTakeSeat, handleTease, handleUndoAnswer, handleUndoRequest, handleUpdateSettings, refundedBankAt } from './roomEngineHandlers';
 export * from './roomEngineTypes';
 export * from './roomEngineHelpers';
 
@@ -45,7 +45,7 @@ export const createRoom = (opts: CreateRoomOptions, now: number, env: EngineEnv 
     host: {
       hostMemberId: hostId, tokens: {}, tabIds: opts.hostTabId ? { [hostId]: opts.hostTabId } : {},
       lastSeenAt: {}, graceEndsAt: {}, runningSince: null, countdownEndsAt: null, teaseBySender: {},
-      teaseByPair: {}, lastChatAt: {}, lastImageAt: null, lastBuzzAt: {}, malformedAt: {},
+      teaseByPair: {}, lastChatAt: {}, lastImageAt: null, lastBuzzAt: {}, lastReactAt: {}, malformedAt: {},
       chatBacklog: [], recentQuotes: [], chatSeen: {},
     },
   };
@@ -126,7 +126,7 @@ export const restore = (snap: HostSnapshot, now: number): EngineState => {
     member.graceMsLeft = graceMs;
     host.graceEndsAt[member.id] = now + graceMs;
   }
-  host.lastSeenAt = {}; host.lastChatAt = {}; host.lastBuzzAt = {}; host.malformedAt = {};
+  host.lastSeenAt = {}; host.lastChatAt = {}; host.lastBuzzAt = {}; host.lastReactAt = {}; host.malformedAt = {};
   host.lastImageAt = null;
   const game = room.game;
   if (game) {
@@ -225,6 +225,7 @@ export const applyIntent = (state: EngineState, intent: Intent, fromMemberId: st
     case 'COIN_CALL': handleCoinCall(d, m, intent.payload, ctx); break;
     case 'CHAT': handleChat(d, m, intent.payload, ctx); break;
     case 'CHAT_SEEN': handleChatSeen(d, m, intent.payload, ctx); break;
+    case 'CHAT_REACT': handleChatReact(d, m, intent.payload, ctx); break;
     case 'BUZZ': handleBuzz(d, m, ctx); break;
     case 'TEASE': handleTease(d, m, intent.payload, ctx); break;
     case 'RATING_REPORT': handleRatingReport(d, m, intent.payload, ctx); break;

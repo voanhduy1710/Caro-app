@@ -2,7 +2,8 @@ import { checkWin } from '../../shared/utils/gomokuLogic';
 import { forcedFourMoves } from '../../shared/utils/forcedFour';
 import { cutToCodePoints, isAllowedSettings, MAX_NAME_CODE_POINTS, sanitizeProfile } from './protocol';
 import type { IntentPayloads, RatingReportStatus, RoomChatMessage, Seat } from './protocol';
-import { BUZZ_INTERVAL_MS, CHAT_BACKLOG_SIZE, CHAT_IMAGE_MAX, CHAT_QUOTE_MAX, CHAT_QUOTES_SIZE, CHAT_MIN_INTERVAL_MS, CHAT_TEXT_MAX, DOUBLE_DOWN_ANSWER_MOVES, INSTANT_UNDO_MS, MAX_MEMBERS, OFFER_TTL_MS, RATING_DELTA_MAX, REFUND_AFTER_LAST_SEEN_MS, ROOM_IMAGE_INTERVAL_MS, STALE_MOVER_MS, TEASE_PAIR_COOLDOWN_MS, TEASE_SENDER_COOLDOWN_MS } from './roomEngineTypes';
+import { BUZZ_INTERVAL_MS, CHAT_BACKLOG_SIZE, CHAT_IMAGE_MAX, CHAT_REACT_INTERVAL_MS, CHAT_QUOTE_MAX, CHAT_QUOTES_SIZE, CHAT_MIN_INTERVAL_MS, CHAT_TEXT_MAX, DOUBLE_DOWN_ANSWER_MOVES, INSTANT_UNDO_MS, MAX_MEMBERS, OFFER_TTL_MS, RATING_DELTA_MAX, REFUND_AFTER_LAST_SEEN_MS, ROOM_IMAGE_INTERVAL_MS, STALE_MOVER_MS, TEASE_PAIR_COOLDOWN_MS, TEASE_SENDER_COOLDOWN_MS } from './roomEngineTypes';
+import { withReaction } from '../game/reactionKeys';
 import type { EngineEnv, EngineState, Member } from './roomEngineTypes';
 import type { ChatQuote } from '../webrtc/types';
 import { activeSeats, boardFromMoves, bothSeatedAndConnected, claimWaitMs, coinCallerSeat, discardGuardLeftMs, findMember, holdsPlace, nextSeat, occupant, otherSeat, pieceAt, playerRef, seatOf, turnLimitMs } from './roomEngineHelpers';
@@ -608,6 +609,28 @@ export const handleChatSeen = (d: EngineState, m: Member, p: IntentPayloads['CHA
   if (previous !== undefined && host.recentQuotes.findIndex((q) => q.id === previous) >= at) return;
   host.chatSeen[m.id] = p.messageId;
   ctx.events.push({ kind: 'broadcast', message: { type: 'CHAT_SEEN', payload: { memberId: m.id, messageId: p.messageId } }, except: [m.id] });
+};
+
+/**
+ * A quick reaction to a chat line the host still remembers. Like read
+ * receipts it is a nicety, so one that does not apply is dropped quietly.
+ * The backlog copy keeps it, so a late joiner sees the reactions too.
+ */
+export const handleChatReact = (d: EngineState, m: Member, p: IntentPayloads['CHAT_REACT'], ctx: Ctx): void => {
+  const { host } = d;
+  if (!host.recentQuotes.some((q) => q.id === p.messageId)) return;
+  host.lastReactAt ??= {};
+  const last = host.lastReactAt[m.id];
+  if (last !== undefined && ctx.now - last < CHAT_REACT_INTERVAL_MS) return;
+  host.lastReactAt[m.id] = ctx.now;
+  host.chatBacklog = host.chatBacklog.map((line) =>
+    line.id === p.messageId ? { ...line, reactions: withReaction(line.reactions, m.id, m.profile.name, p.reaction) } : line,
+  );
+  ctx.events.push({
+    kind: 'broadcast',
+    message: { type: 'CHAT_REACT', payload: { messageId: p.messageId, memberId: m.id, name: m.profile.name, reaction: p.reaction } },
+    except: [m.id],
+  });
 };
 
 export const handleBuzz = (d: EngineState, m: Member, ctx: Ctx): void => {

@@ -8,6 +8,7 @@ import { GameChatFeed } from './GameChatFeed';
 import { GameChatComposer } from './GameChatComposer';
 import { GameReactionPicker } from './GameReactionPicker';
 import { GameChatLightbox } from './GameChatLightbox';
+import type { ReactionKey } from './chatReactions';
 
 export interface UseGameChatOptions {
   messages: ChatMessage[];
@@ -34,6 +35,10 @@ export interface UseGameChatOptions {
   avatarFor?: (message: ChatMessage) => string | null | undefined;
   receipt?: ChatReceipt | null;
   onAnswerDoubleDown?: (accept: boolean) => void;
+  /** Sets this reader's quick reaction to a line. Rooms only. */
+  onReact?: (message: ChatMessage, key: ReactionKey | null) => void;
+  /** This reader's member id, to mark their own reaction. */
+  selfId?: string | null;
 }
 
 /**
@@ -58,6 +63,8 @@ export const useGameChat = ({
   avatarFor,
   receipt,
   onAnswerDoubleDown,
+  onReact,
+  selfId,
 }: UseGameChatOptions) => {
   const [chatText, setChatText] = useState('');
   const [attachedImage, setAttachedImage] = useState<string | null>(null);
@@ -346,6 +353,8 @@ export const useGameChat = ({
       onOpenImage={setLightboxImage}
       onReply={isAiMode ? undefined : startReply}
       onAnswerDoubleDown={onAnswerDoubleDown}
+      onReact={isAiMode ? undefined : onReact}
+      selfId={selfId}
       hasNewBelow={hasNewBelow}
       onShowNew={() => scrollFeedToBottom(true)}
     />

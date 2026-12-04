@@ -70,6 +70,8 @@ export const CHAT_IMAGE_MAX = 670_000;
 export const CHAT_MIN_INTERVAL_MS = 400;
 export const ROOM_IMAGE_INTERVAL_MS = 5_000;
 export const CHAT_BACKLOG_SIZE = 50;
+/** Shortest gap between one member's chat reactions. */
+export const CHAT_REACT_INTERVAL_MS = 250;
 /** How many recent messages, images included, a reply can still quote. */
 export const CHAT_QUOTES_SIZE = 100;
 /** How much of the answered message a reply carries. */
@@ -259,6 +261,8 @@ interface HostBook {
   lastChatAt: Record<string, number>;
   lastImageAt: number | null;
   lastBuzzAt: Record<string, number>;
+  /** When each member last reacted to a chat line. Older saved rooms lack it. */
+  lastReactAt?: Record<string, number>;
   malformedAt: Record<string, number[]>;
   chatBacklog: RoomChatMessage[];
   /**

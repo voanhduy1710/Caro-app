@@ -287,7 +287,13 @@ export const closeConn = (conn: DataConnection) => {
 
 export const mergeChat = (current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] => {
   const seen = new Set(current.map((message) => message.id));
-  return [...current, ...incoming.filter((message) => !seen.has(message.id))]
+  // The host's copy has the reactions given while this member was away.
+  const fresh = new Map(incoming.map((message) => [message.id, message]));
+  const kept = current.map((message) => {
+    const hostCopy = fresh.get(message.id);
+    return hostCopy ? { ...message, reactions: hostCopy.reactions } : message;
+  });
+  return [...kept, ...incoming.filter((message) => !seen.has(message.id))]
     .sort((a, b) => a.timestamp - b.timestamp)
     .slice(-CHAT_KEEP);
 };

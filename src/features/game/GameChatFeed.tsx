@@ -10,6 +10,8 @@ import { useT } from '../i18n/language';
 import { useIsOrca } from '../theme/uiStyle';
 import { jumpTo } from './chatJump';
 import { GameChatFeedOrca } from './GameChatFeed.orca';
+import { MessageReactions } from './MessageReactions';
+import type { ReactionKey } from './chatReactions';
 
 export interface GameChatFeedProps {
   messages: ChatMessage[]; emptyText?: string; opponent: UserProfile | null; avatarFor?: (message: ChatMessage) => string | null | undefined;
@@ -21,9 +23,13 @@ export interface GameChatFeedProps {
   onReply?: (message: ChatMessage) => void;
   /** Answers a live double-down offer drawn in the feed. */
   onAnswerDoubleDown?: (accept: boolean) => void;
+  /** Sets this reader's quick reaction to a line; without it lines only show reactions. */
+  onReact?: (message: ChatMessage, key: ReactionKey | null) => void;
+  /** This reader's member id, to mark their own reaction. */
+  selfId?: string | null;
 }
 
-const GameChatFeedDefault: React.FC<GameChatFeedProps> = ({ messages, emptyText, opponent, avatarFor, listRef, onScroll, isOwn, receipt, onOpenImage, hasNewBelow, onShowNew, onReply, onAnswerDoubleDown }) => {
+const GameChatFeedDefault: React.FC<GameChatFeedProps> = ({ messages, emptyText, opponent, avatarFor, listRef, onScroll, isOwn, receipt, onOpenImage, hasNewBelow, onShowNew, onReply, onAnswerDoubleDown, onReact, selfId }) => {
   const t = useT();
   return <div className="relative flex-1 min-h-0"><div ref={listRef} onScroll={onScroll} role="log" aria-live="polite" aria-relevant="additions" className="chat-message-list h-full overflow-y-auto overscroll-contain space-y-2 pr-1 text-xs">{messages.length === 0 ? <p className="py-10 text-center text-[13px] text-subtle">{emptyText ?? t('game.noMessagesHello')}</p> : messages.map((m) => {
   const mine = isOwn(m);
@@ -45,7 +51,7 @@ const GameChatFeedDefault: React.FC<GameChatFeedProps> = ({ messages, emptyText,
   return <div key={m.id} data-chat-id={m.id} className={`group flex items-end gap-1.5 rounded-md ${mine ? 'justify-end' : 'justify-start'}`}>
     {!mine && <img src={getAvatarPublicUrl(avatarFor?.(m) ?? m.senderAvatar ?? opponent?.photoURL)} alt="" aria-hidden="true" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = getAvatarPublicUrl(); }} className="w-6 h-6 rounded-full border border-line bg-surface object-contain shrink-0 mb-0.5" />}
     {mine && replyButton}
-    <div className={`max-w-[78%] min-w-0 rounded-md border px-3 py-2 ${mine ? 'bg-accent border-accent text-accent-fg rounded-br-sm' : 'bg-surface border-line text-ink rounded-bl-sm'}`}>
+    <div className={`relative max-w-[78%] min-w-0 rounded-md border px-3 py-2 ${m.reactions ? 'mb-3' : ''} ${mine ? 'bg-accent border-accent text-accent-fg rounded-br-sm' : 'bg-surface border-line text-ink rounded-bl-sm'}`}>
       {!mine && <div className="text-[10px] font-semibold text-muted mb-0.5">{m.sender}</div>}
       {m.replyTo && <button type="button" onClick={() => jumpTo(listRef.current, m.replyTo!.id)} title={t('game.showAnswered')} className={`mb-1 block w-full min-w-0 rounded-sm border-l-2 px-2 py-1 text-left text-[11px] leading-snug ${mine ? 'border-accent-fg/60 bg-accent-fg/15 text-accent-fg/85' : 'border-accent bg-surface-2 text-muted'}`}>
         <span className="block truncate font-semibold">{m.replyTo.sender}</span>
@@ -54,6 +60,7 @@ const GameChatFeedDefault: React.FC<GameChatFeedProps> = ({ messages, emptyText,
       {m.text && <div className="text-[13px] leading-snug whitespace-pre-wrap break-words">{renderWithEmotes(m.text)}</div>}
       {m.image && <button type="button" onClick={() => onOpenImage(m.image || null)} className="mt-1.5 block cursor-pointer" title={t('game.openImage')}><img src={m.image} alt={t('game.attachment')} className="max-h-44 rounded-sm border border-line object-cover hover:opacity-95 transition" /></button>}
       <div className={`mt-1 font-mono text-[10px] tabular-nums ${mine ? 'text-accent-fg/70' : 'text-subtle'}`}>{formatTime(m.timestamp)}{mine && receipt?.messageId === m.id && <span> · {receipt.seen ? t('game.seen') : t('game.sent')}</span>}</div>
+      <MessageReactions message={m} mine={mine} selfId={selfId} onReact={onReact} />
     </div>
     {!mine && replyButton}
   </div>;

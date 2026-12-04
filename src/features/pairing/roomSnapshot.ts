@@ -22,7 +22,7 @@ const roomMethodSet: Record<RoomMethod, true> = {
   move: true, requestUndo: true, answerUndo: true, offerDoubleDown: true, answerDoubleDown: true,
   offerRematch: true, answerRematch: true, resign: true, claimDisconnectWin: true, discardGame: true,
   updateSettings: true, chooseFirstMove: true, callCoin: true, buzz: true, tease: true,
-  markChatSeen: true, sendChat: true,
+  markChatSeen: true, sendChat: true, reactToChat: true,
 };
 
 /** Every function-valued key of RoomApi except the timing functions. */

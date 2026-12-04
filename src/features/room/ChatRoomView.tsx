@@ -60,6 +60,8 @@ export const ChatRoomView: React.FC<ChatRoomViewProps> = (props) => {
     emptyText: t('room.chat.empty'),
     avatarFor: (m) => members.find((member) => member.id === m.senderId)?.profile.avatar,
     receipt,
+    onReact: (message, key) => void room.reactToChat(message.id, key),
+    selfId: me,
   });
 
   // One chat (and one useGameChat) for both styles; only the layout differs.
