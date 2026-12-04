@@ -1,8 +1,8 @@
 # Task list
 
 ## 2026-12-04 — commit, push, deploy
-- ⏳ 1. Commit and push all changes, including dist (un-ignore it)
-- ⏳ 2. Deploy to Vercel with deploy_vercel.ps1
+- ⚠️ 1. Commit and push all changes, including dist (un-ignore it): committed dbfb643 on main (dist un-ignored, 249 dist files added; build + vitest 413 passed). Push to origin FAILED: 403, GitHub account cntt-atino has no write access to voanhduy1710/Caro-app. Not pushed; waiting on which remote/account to use
+- ✅ 2. Deploy to Vercel with deploy_vercel.ps1: deployed, READY at https://caro-app-tau.vercel.app (dpl_HHMqzLxS7XdPfPMves3ifhjvjfPW)
 
 ## 2026-12-04 — reaction gifs + Orca check
 - ✅ 1. Use gifs 8 10 17 20 24 35 42 59 as the reactions: bar now has these 8 (Love struck, Tongue out, Worried, Crying, Rolling on the floor, Rolling eyes, Party, Thumbs up); one click on the thumb still = Thumbs up (59); bar slightly smaller and kept inside narrow chat columns. vitest 413 passed, tsc/build OK. Not committed yet
