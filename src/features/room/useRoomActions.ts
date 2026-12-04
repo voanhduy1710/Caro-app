@@ -81,8 +81,8 @@ export const createRoomActions = ({ state, sendIntent, appendChat, notice, setPe
       if (sent) state.lastSeenSent = messageId;
       return sent;
     },
-    /** Sets this member's quick reaction to a chat line, or takes it back with null. */
-    reactToChat: (messageId: string, reaction: ReactionKey | null) => {
+    /** Adds (`on`) or takes back one of this member's quick reactions to a chat line. */
+    reactToChat: (messageId: string, reaction: ReactionKey, on = true) => {
       const me = state.memberId;
       if (!me) return false;
       const member = state.mirror?.members.find((candidate) => candidate.id === me);
@@ -90,9 +90,9 @@ export const createRoomActions = ({ state, sendIntent, appendChat, notice, setPe
       setChatMessages((messages) => messages.map((message) => {
         if (message.id !== messageId) return message;
         before = message.reactions;
-        return { ...message, reactions: withReaction(message.reactions, me, member?.profile.name ?? 'You', reaction) };
+        return { ...message, reactions: withReaction(message.reactions, me, member?.profile.name ?? 'You', reaction, on) };
       }));
-      if (!sendIntent({ type: 'CHAT_REACT', payload: { messageId, reaction } })) {
+      if (!sendIntent({ type: 'CHAT_REACT', payload: { messageId, reaction, on } })) {
         setChatMessages((messages) => messages.map((message) => (message.id === messageId ? { ...message, reactions: before } : message)));
         notice('Not connected to the room right now.');
         return false;

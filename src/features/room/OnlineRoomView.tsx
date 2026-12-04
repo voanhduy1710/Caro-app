@@ -806,7 +806,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
         onOfferDoubleDown={() => room.offerDoubleDown()}
         onAnswerDoubleDown={(accept) => room.answerDoubleDown(accept)}
         onSendChat={(text, image, replyTo) => void room.sendChat(text, image, replyTo)}
-        onReactChat={(messageId, key) => void room.reactToChat(messageId, key)}
+        onReactChat={(messageId, key, on) => void room.reactToChat(messageId, key, on)}
         onSendBuzz={() => {
           const sent = room.buzz();
           if (sent) playBuzzSound();

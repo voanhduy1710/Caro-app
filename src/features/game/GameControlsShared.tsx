@@ -23,7 +23,7 @@ export interface GameControlsProps {
   onSendChat: (text: string, image?: string, replyTo?: ChatMessage) => void;
   onSendBuzz?: () => boolean | void;
   /** Sets this player's quick reaction to a chat line. Rooms only. */
-  onReactChat?: (messageId: string, key: ReactionKey | null) => void;
+  onReactChat?: (messageId: string, key: ReactionKey, on: boolean) => void;
   onProposeUndo: () => void;
   onProposeRematch: () => void;
   onResign: () => void;

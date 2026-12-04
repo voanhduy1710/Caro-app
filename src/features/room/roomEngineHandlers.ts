@@ -623,12 +623,13 @@ export const handleChatReact = (d: EngineState, m: Member, p: IntentPayloads['CH
   const last = host.lastReactAt[m.id];
   if (last !== undefined && ctx.now - last < CHAT_REACT_INTERVAL_MS) return;
   host.lastReactAt[m.id] = ctx.now;
+  const on = p.on !== false;
   host.chatBacklog = host.chatBacklog.map((line) =>
-    line.id === p.messageId ? { ...line, reactions: withReaction(line.reactions, m.id, m.profile.name, p.reaction) } : line,
+    line.id === p.messageId ? { ...line, reactions: withReaction(line.reactions, m.id, m.profile.name, p.reaction, on) } : line,
   );
   ctx.events.push({
     kind: 'broadcast',
-    message: { type: 'CHAT_REACT', payload: { messageId: p.messageId, memberId: m.id, name: m.profile.name, reaction: p.reaction } },
+    message: { type: 'CHAT_REACT', payload: { messageId: p.messageId, memberId: m.id, name: m.profile.name, reaction: p.reaction, on } },
     except: [m.id],
   });
 };

@@ -157,8 +157,8 @@ describe('chat read receipts', () => {
 describe('chat reactions', () => {
   const chat = (state: EngineState, from: string, id: string, now: number) =>
     applyIntent(state, { type: 'CHAT', payload: { id, text: 'hi' } }, from, now).state;
-  const react = (state: EngineState, from: string, messageId: string, reaction: 'like' | 'love' | null, now: number) =>
-    applyIntent(state, { type: 'CHAT_REACT', payload: { messageId, reaction } }, from, now);
+  const react = (state: EngineState, from: string, messageId: string, reaction: 'like' | 'love' | null, now: number, on = true) =>
+    applyIntent(state, { type: 'CHAT_REACT', payload: { messageId, reaction, on } }, from, now);
   const broadcasts = (result: ReturnType<typeof react>) =>
     result.events.filter((e) => e.kind === 'broadcast' && e.message.type === 'CHAT_REACT');
 
@@ -171,13 +171,22 @@ describe('chat reactions', () => {
   it('stores a reaction on the backlog line and relays it to the others', () => {
     const { state, guestId } = room();
     const result = react(state, guestId, 'msg1', 'love', 2_000);
-    expect(result.state.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toEqual({ [guestId]: { name: guest.name, key: 'love' } });
+    expect(result.state.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toEqual({ [guestId]: { name: guest.name, keys: ['love'] } });
     expect(broadcasts(result)).toEqual([
-      { kind: 'broadcast', message: { type: 'CHAT_REACT', payload: { messageId: 'msg1', memberId: guestId, name: guest.name, reaction: 'love' } }, except: [guestId] },
+      { kind: 'broadcast', message: { type: 'CHAT_REACT', payload: { messageId: 'msg1', memberId: guestId, name: guest.name, reaction: 'love', on: true } }, except: [guestId] },
     ]);
   });
 
-  it('takes a reaction back with null', () => {
+  it('lets one member give several kinds and take one back', () => {
+    const { state, guestId } = room();
+    const liked = react(state, guestId, 'msg1', 'like', 2_000).state;
+    const both = react(liked, guestId, 'msg1', 'love', 3_000).state;
+    expect(both.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toEqual({ [guestId]: { name: guest.name, keys: ['like', 'love'] } });
+    const one = react(both, guestId, 'msg1', 'like', 4_000, false).state;
+    expect(one.host.chatBacklog.find((m) => m.id === 'msg1')?.reactions).toEqual({ [guestId]: { name: guest.name, keys: ['love'] } });
+  });
+
+  it('takes all reactions back with null', () => {
     const { state, guestId } = room();
     const liked = react(state, guestId, 'msg1', 'like', 2_000).state;
     const undone = react(liked, guestId, 'msg1', null, 3_000);
@@ -197,5 +206,7 @@ describe('chat reactions', () => {
     expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'like' })).toBe(true);
     expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: null })).toBe(true);
     expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'poop' })).toBe(false);
+    expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'like', on: false })).toBe(true);
+    expect(isValidIntent('CHAT_REACT', { messageId: 'msg1', reaction: 'like', on: 'yes' })).toBe(false);
   });
 });

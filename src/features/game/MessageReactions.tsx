@@ -4,6 +4,7 @@ import type { ChatMessage } from '../webrtc/types';
 import { useT } from '../i18n/language';
 import { REACTION_KEYS, reactionLabel, reactionSrc, summarizeReactions } from './chatReactions';
 import type { ReactionKey } from './chatReactions';
+import { reactionKeysOf } from './reactionKeys';
 
 export interface MessageReactionsProps {
   message: ChatMessage;
@@ -12,7 +13,7 @@ export interface MessageReactionsProps {
   /** This reader's member id, to know which reaction is theirs. */
   selfId: string | null | undefined;
   /** Sets (null: takes back) this reader's reaction. Without it the line only shows reactions. */
-  onReact?: (message: ChatMessage, key: ReactionKey | null) => void;
+  onReact?: (message: ChatMessage, key: ReactionKey, on: boolean) => void;
   /** Orca style draws flatter chips. */
   orca?: boolean;
 }
@@ -52,7 +53,7 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
   const groups = summarizeReactions(message.reactions);
-  const myKey = selfId ? message.reactions?.[selfId]?.key ?? null : null;
+  const myKeys = selfId ? reactionKeysOf(message.reactions?.[selfId]) : [];
   const total = groups.reduce((sum, group) => sum + group.names.length, 0);
 
   useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
@@ -82,9 +83,10 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
     if (closeTimer.current) clearTimeout(closeTimer.current);
     closeTimer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_MS);
   };
-  const pick = (key: ReactionKey | null) => {
+  /** Adds a kind this reader has not given yet, or takes back one they have. */
+  const toggle = (key: ReactionKey) => {
     setOpen(false);
-    onReact?.(message, key);
+    onReact?.(message, key, !myKeys.includes(key));
   };
 
   const chip = orca
@@ -114,23 +116,19 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
         <div className="relative" onMouseEnter={() => canHover() && show()} onMouseLeave={() => canHover() && hideSoon()}>
           <button
             type="button"
-            title={myKey ? t('game.removeReaction') : t('game.react')}
+            title={t('game.react')}
             aria-label={t('game.reactToAria', { name: message.sender })}
             aria-expanded={open}
             onClick={() => {
               // Touch has no hover: the first tap opens the bar.
               if (!canHover() && !open) return show();
-              pick(myKey ? null : 'like');
+              toggle('like');
             }}
             className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded-full ${chip} transition ${
-              myKey || open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70'
+              open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70'
             }`}
           >
-            {myKey ? (
-              <img src={reactionSrc(myKey)} alt="" draggable={false} className="h-3.5 w-3.5 select-none object-contain" />
-            ) : (
-              <ThumbsUp size={11} strokeWidth={2} className="text-muted" aria-hidden="true" />
-            )}
+            <ThumbsUp size={11} strokeWidth={2} className="text-muted" aria-hidden="true" />
           </button>
           {open && (
             <div
@@ -144,11 +142,12 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
                 <button
                   key={key}
                   type="button"
-                  role="menuitem"
+                  role="menuitemcheckbox"
                   title={reactionLabel(key)}
-                  aria-label={reactionLabel(key)}
-                  onClick={() => pick(myKey === key ? null : key)}
-                  className={`flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-125 focus-visible:scale-125 ${myKey === key ? 'bg-surface-2' : ''}`}
+                  aria-label={myKeys.includes(key) ? `${t('game.removeReaction')}: ${reactionLabel(key)}` : reactionLabel(key)}
+                  aria-checked={myKeys.includes(key)}
+                  onClick={() => toggle(key)}
+                  className={`flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full transition-transform hover:scale-125 focus-visible:scale-125 ${myKeys.includes(key) ? 'bg-surface-2 ring-1 ring-line-strong' : ''}`}
                 >
                   <img src={reactionSrc(key)} alt="" draggable={false} className="h-[22px] w-[22px] select-none object-contain" />
                 </button>
