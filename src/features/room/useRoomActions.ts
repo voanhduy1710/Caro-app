@@ -1,3 +1,5 @@
+import { withReaction } from '../game/reactionKeys';
+import type { ReactionKey } from '../game/reactionKeys';
 import type { RoomSettings } from '../settings/types';
 import type { ChatMessage } from '../webrtc/types';
 import { CHAT_IMAGE_MAX, CHAT_QUOTE_MAX, CHAT_TEXT_MAX, cryptoEnv, seatOf } from './roomEngine';
@@ -78,6 +80,24 @@ export const createRoomActions = ({ state, sendIntent, appendChat, notice, setPe
       const sent = sendIntent({ type: 'CHAT_SEEN', payload: { messageId } });
       if (sent) state.lastSeenSent = messageId;
       return sent;
+    },
+    /** Sets this member's quick reaction to a chat line, or takes it back with null. */
+    reactToChat: (messageId: string, reaction: ReactionKey | null) => {
+      const me = state.memberId;
+      if (!me) return false;
+      const member = state.mirror?.members.find((candidate) => candidate.id === me);
+      let before: ChatMessage['reactions'];
+      setChatMessages((messages) => messages.map((message) => {
+        if (message.id !== messageId) return message;
+        before = message.reactions;
+        return { ...message, reactions: withReaction(message.reactions, me, member?.profile.name ?? 'You', reaction) };
+      }));
+      if (!sendIntent({ type: 'CHAT_REACT', payload: { messageId, reaction } })) {
+        setChatMessages((messages) => messages.map((message) => (message.id === messageId ? { ...message, reactions: before } : message)));
+        notice('Not connected to the room right now.');
+        return false;
+      }
+      return true;
     },
     sendChat: async (text: string, image?: string, replyTo?: ChatMessage) => {
       const trimmed = text.trim();

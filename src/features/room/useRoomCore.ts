@@ -11,6 +11,7 @@
  * Nothing here decides a rule. Timing, transport, persistence and the rating
  * submission live here; everything about who may do what lives in roomEngine.
  */
+import { isReactionKey, withReaction } from '../game/reactionKeys';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Peer from 'peerjs';
 import type { UserProfile } from '../auth/AuthContext';
@@ -478,6 +479,13 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
         case 'CHAT':
           if (isRecord(message.payload.message)) appendChat(message.payload.message as RoomChatMessage);
           return;
+        case 'CHAT_REACT': {
+          const { messageId, memberId: who, name, reaction } = message.payload;
+          if (typeof messageId !== 'string' || typeof who !== 'string' || typeof name !== 'string') return;
+          if (reaction !== null && !isReactionKey(reaction)) return;
+          setChatMessages((prev) => prev.map((line) => (line.id === messageId ? { ...line, reactions: withReaction(line.reactions, who, name, reaction) } : line)));
+          return;
+        }
         case 'CHAT_SEEN': {
           const { memberId: reader, messageId } = message.payload;
           if (typeof reader === 'string' && typeof messageId === 'string') setChatSeen((prev) => ({ ...prev, [reader]: messageId }));

@@ -203,6 +203,7 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
                 >
                   <Icon size={12} strokeWidth={1.75} aria-hidden="true" />
                   <span>{tab.label}</span>
+                  {tab.unreadCount > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger-solid" aria-hidden="true" />}
                   {tab.unreadCount > 0 && (
                     <span className="rounded-[3px] bg-surface-3 px-1 font-mono text-[10px] font-semibold text-ink">
                       {tab.unreadCount}

@@ -32,6 +32,7 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
   onChatSeen,
   onSendChat,
   onSendBuzz,
+  onReactChat,
   onProposeUndo,
   onProposeRematch,
   onResign,
@@ -139,6 +140,8 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
     avatarFor,
     receipt: chatReceipt,
     onAnswerDoubleDown,
+    onReact: onReactChat ? (message, key) => onReactChat(message.id, key) : undefined,
+    selfId: myChatId,
   });
   const { unreadCount, playChatSound, isBuzzCooldown, handleBuzzClick, setLightboxImage, canBuzz } = chat;
 

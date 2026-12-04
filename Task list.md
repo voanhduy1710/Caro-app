@@ -1,5 +1,17 @@
 # Task list
 
+## 2026-12-04 — commit, push, deploy
+- ⏳ 1. Commit and push all changes, including dist (un-ignore it)
+- ⏳ 2. Deploy to Vercel with deploy_vercel.ps1
+
+## 2026-12-04 — reaction gifs + Orca check
+- ✅ 1. Use gifs 8 10 17 20 24 35 42 59 as the reactions: bar now has these 8 (Love struck, Tongue out, Worried, Crying, Rolling on the floor, Rolling eyes, Party, Thumbs up); one click on the thumb still = Thumbs up (59); bar slightly smaller and kept inside narrow chat columns. vitest 413 passed, tsc/build OK. Not committed yet
+- ✅ 2. Check the Orca style works: browser-checked in Orca dark, private game room host↔guest: 8-gif bar opens and stays inside the chat panel, reaction relayed (guest saw "Party: Guest 2298"); host on Lobby got red dot + count on the room tab in titlebar and sidebar, and the favicon dot. Not tried: Orca light, phone layout
+
+## 2026-12-04 — unread dot + message reactions
+- ✅ 1. Red dot in the tab when there are unseen messages (main mode and Just Chatting): browser-tab favicon gets a red dot for peer chat lines that arrived while the tab was hidden/unfocused (or, in Orca, on another surface); clears on return; off under the sheet disguise. Orca titlebar/sidebar/mobile session tab also shows a red dot next to the unread count. Browser-checked (Just Chatting, Default style). Not committed yet
+- ✅ 2. React to messages like Zalo, using the existing emote gifs: thumb button on bubble corner (click = like, hover/tap = bar of like/love/haha/wow/sad/angry = 59/8/21/13/20/14.gif); chip with top 3 + count, names on hover; one reaction per member, click again to remove. New CHAT_REACT intent/host message, host keeps it on the backlog for late joiners; game rooms + Just Chatting, both styles (not in bot practice or sheet comments). 4 new engine tests, vitest 413 passed, tsc/build OK, browser-checked host↔guest. Not committed yet
+
 ## 2026-11-26 — was test account @zzverify_ui_1126 deleted?
 - ✅ 1. Check prod for @zzverify_ui_1126 and other zzverify/test leftovers; delete if left: already deleted by the security-apply run (uid c1224416…, browser-check account; its cleanup removed seats, gomoku_users and auth user). Checked on prod by SQL: 0 rows in auth.users, auth.identities, gomoku_users, gomoku_matches, gomoku_practice_matches, gomoku_game_seats, gomoku_match_claims, storage.objects; no zzverify* anywhere; remaining 5 auth users are all real (created 2026-09-16 to 11-17); counts 5 users / 94 matches / 346 seats as before. Nothing deleted now, no real ratings touched
 

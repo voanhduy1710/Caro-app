@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/png" href="/caro-tab-logo.png?v=3" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e6f2fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1728" media="(prefers-color-scheme: dark)" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/icons/caro-192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+
+    <!-- Both faces are on the LCP path: the wordmark is the largest thing on
+         the first screen and it is set in the display face. -->
+    <link rel="preload" href="/fonts/baloo2-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/google-sans-flex-latin.woff2" as="font" type="font/woff2" crossorigin />
+
+    <!-- Stamp the saved theme before first paint, otherwise an explicit light
+         or dark choice flashes the system theme on load. -->
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('caro:ui-theme');
+          var orca = localStorage.getItem('caro:ui-style') === 'orca';
+          if (t === 'light' || t === 'dark') {
+            document.documentElement.setAttribute('data-ui-theme', t);
+          } else if (orca && t !== 'system') {
+            /* The Orca style opens dark when nothing was chosen (useUiTheme). */
+            document.documentElement.setAttribute('data-ui-theme', 'dark');
+          }
+          if (orca) {
+            document.documentElement.setAttribute('data-ui-style', 'orca');
+            /* Orca's face, preloaded only when Orca is the style in use. */
+            var f = document.createElement('link');
+            f.rel = 'preload';
+            f.as = 'font';
+            f.type = 'font/woff2';
+            f.href = '/fonts/Geist-Variable.woff2';
+            f.crossOrigin = 'anonymous';
+            document.head.appendChild(f);
+          }
+        } catch (e) {
+          /* Private windows and blocked site data both throw on access. */
+        }
+      })();
+    </script>
+
+    <title>Caro League</title>
+    <script type="module" crossorigin src="/assets/index-CmNai9D9.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/rolldown-runtime-hePW80VL.js">
+    <link rel="modulepreload" crossorigin href="/assets/react-D0Ec-185.js">
+    <link rel="modulepreload" crossorigin href="/assets/supabase-DfXYomY0.js">
+    <link rel="modulepreload" crossorigin href="/assets/vendor-DP7KPrB0.js">
+    <link rel="modulepreload" crossorigin href="/assets/confetti-Uxh4CK4s.js">
+    <link rel="modulepreload" crossorigin href="/assets/peer-BZgZkLWv.js">
+    <link rel="stylesheet" crossorigin href="/assets/index-XJDaug6J.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

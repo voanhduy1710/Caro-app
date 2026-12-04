@@ -138,6 +138,7 @@ export const OrcaTitlebar: React.FC<OrcaTitlebarProps> = ({
                       aria-label={t('game.yourTurn')}
                     />
                   )}
+                  {tab.unreadCount > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger-solid" aria-hidden="true" />}
                   {tab.unreadCount > 0 && (
                     <span className="rounded-[4px] border border-line-strong bg-surface-2 px-1 py-0 font-mono text-[10px] font-semibold leading-4 text-ink tabular-nums">
                       {tab.unreadCount > 99 ? '99+' : tab.unreadCount}

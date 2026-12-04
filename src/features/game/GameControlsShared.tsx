@@ -1,3 +1,4 @@
+import type { ReactionKey } from './chatReactions';
 import React from 'react';
 import type { DisplayPrefs } from './displayPrefs';
 import type { UserProfile } from '../auth/AuthContext';
@@ -21,6 +22,8 @@ export interface GameControlsProps {
   onChatSeen?: (messageId: string) => void;
   onSendChat: (text: string, image?: string, replyTo?: ChatMessage) => void;
   onSendBuzz?: () => boolean | void;
+  /** Sets this player's quick reaction to a chat line. Rooms only. */
+  onReactChat?: (messageId: string, key: ReactionKey | null) => void;
   onProposeUndo: () => void;
   onProposeRematch: () => void;
   onResign: () => void;

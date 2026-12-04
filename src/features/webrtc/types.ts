@@ -1,3 +1,5 @@
+import type { ChatReactions } from '../game/reactionKeys';
+
 /** A line in a room's chat. The room host stamps who sent it and when. */
 /** What a reply shows of the message it answers. */
 export interface ChatQuote {
@@ -27,4 +29,6 @@ export interface ChatMessage {
   replyTo?: ChatQuote;
   /** A live double-down offer, drawn as a card with answer buttons for the addressed player. */
   doubleDownOffer?: { canAnswer: boolean; movesLeft: number };
+  /** Quick reactions (like, love, ...) by member id; one per member. */
+  reactions?: ChatReactions;
 }

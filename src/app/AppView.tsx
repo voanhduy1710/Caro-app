@@ -51,6 +51,7 @@ import { OrcaShellContext } from './shell/orcaShellContext';
 import type { OrcaShellValue } from './shell/orcaShellContext';
 import { isEditableTarget, useShellUiTheme } from './shell/useShellUiTheme';
 import { isWorkspacePage } from './shell/types';
+import { usePageLooking, useUnreadFavicon } from './useUnreadFavicon';
 import type { SessionTabItem, WorkspaceSurface } from './shell/types';
 
 /*
@@ -895,6 +896,21 @@ export const App: React.FC = () => {
           .slice(Math.min(seenChat, room.chatMessages.length))
           .filter((message) => !message.system && message.senderId !== room.memberId).length
       : 0;
+
+  // A red dot on the browser tab's icon for chat lines nobody has seen yet, in
+  // a game room or a Just Chatting room alike: they arrived while this tab was
+  // in the background, unfocused, or (Orca) showing another surface.
+  const pageLooking = usePageLooking();
+  const lookingAtChat = pageLooking && (!isOrca || effectiveSurface === 'match');
+  const lastChatId = room.chatMessages[room.chatMessages.length - 1]?.id ?? null;
+  const [tabSeenChatId, setTabSeenChatId] = useState<string | null>(lastChatId);
+  if (lookingAtChat && tabSeenChatId !== lastChatId) setTabSeenChatId(lastChatId);
+  const tabUnseenChat = useMemo(() => {
+    if (lookingAtChat || !roomActive) return false;
+    const from = tabSeenChatId === null ? 0 : room.chatMessages.findIndex((message) => message.id === tabSeenChatId) + 1;
+    return room.chatMessages.slice(from).some((message) => !message.system && message.senderId !== room.memberId);
+  }, [lookingAtChat, roomActive, tabSeenChatId, room.chatMessages, room.memberId]);
+  useUnreadFavicon(tabUnseenChat && !sheetDisguise);
 
   const roomTab = (): SessionTabItem => {
     const code = room.state?.roomId ?? room.roomId;

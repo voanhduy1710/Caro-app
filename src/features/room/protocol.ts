@@ -11,6 +11,8 @@
  */
 import type { RoomSettings } from '../settings/types';
 import type { ChatMessage } from '../webrtc/types';
+import { isReactionKey } from '../game/reactionKeys';
+import type { ReactionKey } from '../game/reactionKeys';
 import { getChampionId, isRagnarokAvatar } from '../avatar/avatarService';
 import type { Clocks, DoubleDown, RoomState } from './roomEngine';
 
@@ -234,6 +236,8 @@ export interface IntentPayloads {
   CHAT: { id: string; text: string; image?: string; replyTo?: string };
   /** A seated player has read the chat up to and including this message. */
   CHAT_SEEN: { messageId: string };
+  /** Sets (or with null, takes back) this member's quick reaction to a message. */
+  CHAT_REACT: { messageId: string; reaction: ReactionKey | null };
   BUZZ: Record<string, never>;
   TEASE: { targetMemberId: string };
   RATING_REPORT: {
@@ -352,6 +356,7 @@ export interface HostMessagePayloads {
   EVENT: { kind: EventKind; seat?: Seat; by?: string; why?: string };
   CHAT: { message: RoomChatMessage };
   CHAT_SEEN: { memberId: string; messageId: string };
+  CHAT_REACT: { messageId: string; memberId: string; name: string; reaction: ReactionKey | null };
   /** fromSeat is null in a chat room, where nobody sits. fromMemberId may be missing from an older host. */
   BUZZ: { fromSeat: Seat | null; fromMemberId?: string; fromName: string };
   TEASE: { fromMemberId: string; fromName: string; toMemberId: string; toName: string; at: number };
@@ -431,6 +436,7 @@ const VALIDATORS: { [K in IntentType]: (p: Record<string, unknown>) => boolean }
   CHAT: (p) =>
     isId(p.id) && typeof p.text === 'string' && (p.image === undefined || typeof p.image === 'string') && (p.replyTo === undefined || isId(p.replyTo)),
   CHAT_SEEN: (p) => isId(p.messageId),
+  CHAT_REACT: (p) => isId(p.messageId) && (p.reaction === null || isReactionKey(p.reaction)),
   BUZZ: () => true,
   TEASE: (p) => isId(p.targetMemberId),
   RATING_REPORT: (p) =>

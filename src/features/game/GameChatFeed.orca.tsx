@@ -7,6 +7,7 @@ import { useT } from '../i18n/language';
 import { Button, IconButton } from '../../shared/ui/primitives';
 import type { GameChatFeedProps } from './GameChatFeed';
 import { jumpTo } from './chatJump';
+import { MessageReactions } from './MessageReactions';
 
 /** Orca style (PR 5) chat feed: flat bordered bubbles, mono timestamps. Same props and behaviour as the default. */
 export const GameChatFeedOrca: React.FC<GameChatFeedProps> = ({
@@ -23,6 +24,8 @@ export const GameChatFeedOrca: React.FC<GameChatFeedProps> = ({
   onShowNew,
   onReply,
   onAnswerDoubleDown,
+  onReact,
+  selfId,
 }) => {
   const t = useT();
   return (
@@ -108,7 +111,7 @@ export const GameChatFeedOrca: React.FC<GameChatFeedProps> = ({
                 )}
                 {mine && replyButton}
                 <div
-                  className={`max-w-[82%] min-w-0 rounded-lg px-3 py-2 text-ink ${
+                  className={`relative max-w-[82%] min-w-0 rounded-lg px-3 py-2 text-ink ${m.reactions ? 'mb-3' : ''} ${
                     mine ? 'border border-line-strong bg-surface-2' : 'border border-line bg-surface'
                   }`}
                 >
@@ -139,6 +142,7 @@ export const GameChatFeedOrca: React.FC<GameChatFeedProps> = ({
                     <span>{formatTime(m.timestamp)}</span>
                     {mine && receipt?.messageId === m.id && <span> · {receipt.seen ? t('game.seen') : t('game.sent')}</span>}
                   </div>
+                  <MessageReactions message={m} mine={mine} selfId={selfId} onReact={onReact} orca />
                 </div>
                 {!mine && replyButton}
               </div>

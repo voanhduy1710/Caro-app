@@ -219,6 +219,7 @@ export const OrcaSidebar: React.FC<OrcaSidebarProps> = ({
                       )}
                     </div>
 
+                    {tab.unreadCount > 0 && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-danger-solid" aria-hidden="true" />}
                     {tab.unreadCount > 0 && (
                       <span className="shrink-0 rounded-[4px] border border-line-strong bg-surface-3 px-1.5 py-0 font-mono text-[10px] font-semibold leading-4 text-ink tabular-nums">
                         {tab.unreadCount > 99 ? '99+' : tab.unreadCount}

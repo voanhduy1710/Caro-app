@@ -45,6 +45,7 @@ export const cloneState = (state: EngineState): EngineState => {
       teaseByPair: { ...h.teaseByPair },
       lastChatAt: { ...h.lastChatAt },
       lastBuzzAt: { ...h.lastBuzzAt },
+      lastReactAt: { ...(h.lastReactAt ?? {}) },
       malformedAt,
       chatBacklog: [...h.chatBacklog],
       // Older saved rooms predate quotes.
