@@ -51,7 +51,7 @@ A real-time **Caro (Gomoku / Five-in-a-Row)** web application built with **React
 - **Ctrl+Q** is the boss key: it flips instantly between the board and a convincing fake finance report, and works even while you are typing
 - The chat becomes the **Comments** panel, with letter avatars, replies, emotes and image attachments (click to zoom)
 - **Ctrl+`** opens and closes the comments panel (Ctrl+Alt+M works too); opening it puts the caret straight in the comment box
-- Other Sheets shortcuts map to game actions: Ctrl+Z take-back, Ctrl+Y rematch, Ctrl+plus / Ctrl+minus / Ctrl+0 zoom, Ctrl+/ shows every shortcut
+- Other Sheets shortcuts map to game actions: Ctrl+Z take-back (online rooms only), Ctrl+Y rematch, Ctrl+plus / Ctrl+minus / Ctrl+0 zoom, Ctrl+/ shows every shortcut
 - Game sounds are muted while the fake report is on screen
 
 ### Ratings and ranks

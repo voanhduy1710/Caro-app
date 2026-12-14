@@ -42,7 +42,7 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
   allowUndo,
   isAiMode,
   canUndo,
-  undoPending,
+  undoPending = false,
   rematchPending,
   rematchUnavailable = false,
   role = 'player',
@@ -278,8 +278,6 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
     ? t('game.undoNoMove')
     : undoPending
     ? t('game.undoWaiting')
-    : isAiMode
-    ? t('game.undoBot')
     : t('game.undoRoom');
 
   // A rematch restarts the board, so it is only offered once the match is over.
@@ -303,7 +301,7 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
   const runners = useMemo(
     () => ({
       exit: () => callbacksRef.current.onExitMatch(),
-      undo: () => callbacksRef.current.onProposeUndo(),
+      undo: () => callbacksRef.current.onProposeUndo?.(),
       rematch: () => callbacksRef.current.onProposeRematch(),
       resign: () => callbacksRef.current.onResign(),
       takeSeat: () => callbacksRef.current.onTakeSeat?.(),
@@ -318,7 +316,7 @@ export const GameControls: React.FC<GameControlsProps> = (props) => {
     sheetActionsStore.set((prev) => ({
       ...prev,
       exit: { run: runners.exit, disabled: false, pending: false, label: isAiMode ? 'Thoát ván luyện tập' : 'Rời phòng' },
-      undo: isViewer ? null : { run: runners.undo, disabled: undoDisabled, pending: undoPending, label: 'Xin đi lại' },
+      undo: isViewer || isAiMode ? null : { run: runners.undo, disabled: undoDisabled, pending: undoPending, label: 'Xin đi lại' },
       rematch: isViewer
         ? null
         : {

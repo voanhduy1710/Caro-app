@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
-import { updateSheetUi } from '../sheetBridge';
+import { updateSheetUi, useSheetMatch } from '../sheetBridge';
 import { CHROME_FONT, DIALOG_SHADOW } from './sheetStyle';
 
 /**
@@ -21,10 +21,12 @@ const SHORTCUTS: Array<[keys: string[], meaning: string]> = [
   [['Ctrl', '/'], 'Mở bảng phím tắt này'],
 ];
 
+const UNDO_CONTROL = 'Nút Hoàn tác / Làm lại';
+
 const CONTROLS: Array<[control: string, meaning: string]> = [
   ['Ngôi sao cạnh tên tệp', 'Hiện lại giao diện game, bấm lần nữa để ngụy trang'],
   ['Biểu tượng trang tính (góc trái)', 'Rời phòng / thoát ván'],
-  ['Nút Hoàn tác / Làm lại', 'Xin đi lại / ván mới, tái đấu'],
+  [UNDO_CONTROL, 'Xin đi lại / ván mới, tái đấu'],
   ['Căn chỉnh ngang', 'Căn giữa bàn cờ'],
   ['Nhận xét', 'Trò chuyện với đối thủ'],
   ['Chia sẻ', 'Sao chép đường liên kết mời vào phòng'],
@@ -43,6 +45,12 @@ export const SheetHelpDialog: React.FC = () => {
   const titleId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
   const close = () => updateSheetUi({ helpOpen: false });
+  // A bot game has no take-back, so its help does not offer one.
+  const practice = useSheetMatch()?.isAiMode ?? false;
+  const shortcuts = practice ? SHORTCUTS.filter(([keys]) => keys.join('+') !== 'Ctrl+Z') : SHORTCUTS;
+  const controls = practice
+    ? CONTROLS.map(([control, meaning]): [string, string] => (control === UNDO_CONTROL ? ['Nút Làm lại', 'Ván mới'] : [control, meaning]))
+    : CONTROLS;
 
   // Focus moves into the dialog and back to wherever it was on close.
   useEffect(() => {
@@ -85,7 +93,7 @@ export const SheetHelpDialog: React.FC = () => {
         <div className="min-h-0 overflow-y-auto px-6 text-[14px] text-[#5f6368]">
           <table className="w-full border-collapse">
             <tbody>
-              {SHORTCUTS.map(([keys, meaning]) => (
+              {shortcuts.map(([keys, meaning]) => (
                 <tr key={meaning} className="border-b border-[#f1f3f4]">
                   <td className="py-2 pr-4 align-middle whitespace-nowrap">
                     <span className="inline-flex items-center gap-1">
@@ -105,7 +113,7 @@ export const SheetHelpDialog: React.FC = () => {
           <p className="mt-5 mb-1 text-[12px] font-medium tracking-wide text-[#5f6368] uppercase">Nút trên trang tính</p>
           <table className="w-full border-collapse">
             <tbody>
-              {CONTROLS.map(([control, meaning]) => (
+              {controls.map(([control, meaning]) => (
                 <tr key={control} className="border-b border-[#f1f3f4] last:border-0">
                   <td className="py-2 pr-4 align-top text-[#3c4043]">{control}</td>
                   <td className="py-2 text-[#202124]">{meaning}</td>

@@ -13,7 +13,7 @@ const makeProps = (): PracticeMatchViewProps => ({
   p1TotalTime: 100, p2TotalTime: 90, p1ElapsedTime: 1, p2ElapsedTime: 2, turnTimeLeft: 20, isAiThinking: false, elapsedGameTime: 3,
   moveHistory: [{ piece: 'X', row: 0, col: 1 }] as unknown as PracticeMatchViewProps['moveHistory'],
   sessionScore: { mine: 1, theirs: 0, triangle: 0 },
-  onUndo: vi.fn(), onRematch: vi.fn(), onExit: vi.fn(), onBotFirst: vi.fn(),
+  onRematch: vi.fn(), onExit: vi.fn(), onBotFirst: vi.fn(),
 });
 
 describe('practiceSnapshot', () => {
@@ -31,8 +31,8 @@ describe('practiceSnapshot', () => {
     remote.onCellClick(2, 3, 'center');
     expect(call).toHaveBeenCalledWith('onCellClick', [2, 3, 'center']);
     const click = { type: 'click', target: {} };
-    (remote.onUndo as (e: unknown) => void)(click); (remote.onRematch as (e: unknown) => void)(click); (remote.onBotFirst as (e: unknown) => void)(click);
-    expect(call.mock.calls).toEqual([['onCellClick', [2, 3, 'center']], ['onUndo', []], ['onRematch', []], ['onBotFirst', []]]);
+    (remote.onRematch as (e: unknown) => void)(click); (remote.onBotFirst as (e: unknown) => void)(click);
+    expect(call.mock.calls).toEqual([['onCellClick', [2, 3, 'center']], ['onRematch', []], ['onBotFirst', []]]);
     expect(remote.onExit).toBe(local.onExit);
     expect(remote.user).toBeNull();
     expect(remote.openProfileModal).toBe(local.openProfileModal);
@@ -86,12 +86,13 @@ describe('practiceSnapshot', () => {
     const p = makeProps();
     expect(applyPracticeCall(p, 'onExit', [])).toBe(false);
     expect(p.onExit).not.toHaveBeenCalled();
-    expect(applyPracticeCall(p, 'onUndo', [])).toBe(true);
-    expect(p.onUndo).toHaveBeenCalledTimes(1);
+    expect(applyPracticeCall(p, 'onBotFirst', [])).toBe(true);
+    expect(p.onBotFirst).toHaveBeenCalledTimes(1);
+    expect(applyPracticeCall(p, 'onUndo', [])).toBe(false);
     expect(applyPracticeCall(p, 'onCellClick', [1, 2, 'center'])).toBe(true);
     expect(p.onCellClick).toHaveBeenCalledWith(1, 2, 'center');
     for (const bad of ['constructor', '__proto__', 'toString', 'hasOwnProperty', 'board', 'nope']) expect(applyPracticeCall(p, bad, [])).toBe(false);
-    expect(applyPracticeCall(p, 'onUndo', 'x' as unknown as unknown[])).toBe(false);
+    expect(applyPracticeCall(p, 'onBotFirst', 'x' as unknown as unknown[])).toBe(false);
   });
 
   it('returns false and warns when the callback throws', () => {

@@ -11,6 +11,7 @@ import {
   stepSheetZoom,
   updateSheetUi,
   useSheetActions,
+  useSheetMatch,
   useSheetUi,
 } from './sheetBridge';
 import { decorative, SEPARATOR, type SheetMenuDef, type SheetMenuItem } from './sheet/menuTypes';
@@ -194,6 +195,8 @@ interface MenuState {
   disguised: boolean;
   onToggleDisguise: () => void;
   simulationCount: number;
+  /** A bot game, which has no take-back. */
+  practice: boolean;
 }
 
 /** "Sheets wording (what it really does)", the accessible name pattern. */
@@ -207,6 +210,7 @@ const buildMenus = ({
   disguised,
   onToggleDisguise,
   simulationCount,
+  practice,
 }: MenuState): SheetMenuDef[] => {
   const { rematch, takeSeat, share, resign, exit, undo } = actions;
 
@@ -276,14 +280,16 @@ const buildMenus = ({
       id: 'edit',
       label: 'Chỉnh sửa',
       items: [
-        {
-          kind: 'item',
-          label: 'Hoàn tác',
-          shortcut: 'Ctrl+Z',
-          ariaLabel: spoken('Hoàn tác', undo?.label || 'xin đi lại nước vừa đánh'),
-          disabled: !isActionReady(undo),
-          onSelect: sheetUndo,
-        },
+        ...(practice ? [] : [
+          {
+            kind: 'item' as const,
+            label: 'Hoàn tác',
+            shortcut: 'Ctrl+Z',
+            ariaLabel: spoken('Hoàn tác', undo?.label || 'xin đi lại nước vừa đánh'),
+            disabled: !isActionReady(undo),
+            onSelect: sheetUndo,
+          },
+        ]),
         {
           kind: 'item',
           label: 'Làm lại',
@@ -452,6 +458,7 @@ export const SheetChrome = memo(({
   simulationCount,
 }: SheetChromeProps) => {
   const actions = useSheetActions();
+  const practice = useSheetMatch()?.isAiMode ?? false;
   const ui = useSheetUi();
   const prefs = useDisplayPrefs();
   const reportCell = useReportCell();
@@ -484,8 +491,8 @@ export const SheetChrome = memo(({
   const { markLastMove, soundEnabled } = prefs;
   const zoom = ui.zoom;
   const menus = useMemo(
-    () => buildMenus({ actions, markLastMove, soundEnabled, zoom, disguised, onToggleDisguise, simulationCount }),
-    [actions, markLastMove, soundEnabled, zoom, disguised, onToggleDisguise, simulationCount],
+    () => buildMenus({ actions, markLastMove, soundEnabled, zoom, disguised, onToggleDisguise, simulationCount, practice }),
+    [actions, markLastMove, soundEnabled, zoom, disguised, onToggleDisguise, simulationCount, practice],
   );
   const toggleCompact = useCallback(() => setCompact((value) => !value), []);
 

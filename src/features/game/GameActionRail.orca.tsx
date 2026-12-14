@@ -135,19 +135,21 @@ export const GameActionRailOrca: React.FC<GameActionRailOrcaProps> = (props) => 
           </>
         ) : (
           <>
-            <IconButton
-              size="md"
-              onClick={onProposeUndo}
-              disabled={undoDisabled || undoPending}
-              title={`${t('game.takeBack')} — ${undoTitle}`}
-              aria-label={t('game.takeBack')}
-            >
-              {undoPending ? (
-                <Loader2 size={15} strokeWidth={1.75} className="animate-spin" aria-hidden="true" />
-              ) : (
-                <Undo2 size={15} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </IconButton>
+            {!isAiMode && (
+              <IconButton
+                size="md"
+                onClick={onProposeUndo}
+                disabled={undoDisabled || undoPending}
+                title={`${t('game.takeBack')} — ${undoTitle}`}
+                aria-label={t('game.takeBack')}
+              >
+                {undoPending ? (
+                  <Loader2 size={15} strokeWidth={1.75} className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Undo2 size={15} strokeWidth={1.75} aria-hidden="true" />
+                )}
+              </IconButton>
+            )}
 
             {showBotHint && (
               <IconButton
@@ -232,21 +234,23 @@ export const GameActionRailOrca: React.FC<GameActionRailOrcaProps> = (props) => 
         </Button>
       ) : (
         <div className="grid grid-cols-2 gap-1.5">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={onProposeUndo}
-            disabled={undoDisabled || undoPending}
-            title={`${t('game.takeBack')} — ${undoTitle}`}
-            className="justify-start px-2 text-xs"
-          >
-            {undoPending ? (
-              <Loader2 size={14} strokeWidth={1.75} className="shrink-0 animate-spin" aria-hidden="true" />
-            ) : (
-              <Undo2 size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
-            )}
-            <span className="truncate">{t('game.takeBack')}</span>
-          </Button>
+          {!isAiMode && (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={onProposeUndo}
+              disabled={undoDisabled || undoPending}
+              title={`${t('game.takeBack')} — ${undoTitle}`}
+              className="justify-start px-2 text-xs"
+            >
+              {undoPending ? (
+                <Loader2 size={14} strokeWidth={1.75} className="shrink-0 animate-spin" aria-hidden="true" />
+              ) : (
+                <Undo2 size={14} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+              )}
+              <span className="truncate">{t('game.takeBack')}</span>
+            </Button>
+          )}
 
           <Button
             variant={gameStatus === 'ended' ? 'primary' : 'secondary'}
@@ -254,7 +258,7 @@ export const GameActionRailOrca: React.FC<GameActionRailOrcaProps> = (props) => 
             onClick={onProposeRematch}
             disabled={rematchDisabled || rematchPending}
             title={`${rematchLabel} — ${rematchTitle}`}
-            className="justify-start px-2 text-xs"
+            className={cn('justify-start px-2 text-xs', isAiMode && 'col-span-2')}
           >
             {rematchPending ? (
               <Loader2 size={14} strokeWidth={1.75} className="shrink-0 animate-spin" aria-hidden="true" />
