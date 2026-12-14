@@ -60,15 +60,17 @@ export const GameActionRail: React.FC<GameActionRailProps> = (props) => {
         />
       ) : (
       <>
-      <RailButton
-        icon={<Undo2 size={17} strokeWidth={2.25} aria-hidden="true" />}
-        label={t('game.takeBack')}
-        title={undoTitle}
-        onClick={onProposeUndo}
-        disabled={undoDisabled}
-        pending={undoPending}
-        tone="danger"
-      />
+      {!isAiMode && (
+        <RailButton
+          icon={<Undo2 size={17} strokeWidth={2.25} aria-hidden="true" />}
+          label={t('game.takeBack')}
+          title={undoTitle}
+          onClick={() => onProposeUndo?.()}
+          disabled={undoDisabled}
+          pending={undoPending}
+          tone="danger"
+        />
+      )}
 
       {/* Starting over is only the obvious next step once the game is over.
           Mid-match it is the destructive option, so it does not lead. */}

@@ -24,7 +24,8 @@ export interface GameControlsProps {
   onSendBuzz?: () => boolean | void;
   /** Sets this player's quick reaction to a chat line. Rooms only. */
   onReactChat?: (messageId: string, key: ReactionKey, on: boolean) => void;
-  onProposeUndo: () => void;
+  /** Rooms only: practice has no take-back. */
+  onProposeUndo?: () => void;
   onProposeRematch: () => void;
   onResign: () => void;
   /** Leaves the match: back home from practice, out of the room online. */
@@ -32,13 +33,13 @@ export interface GameControlsProps {
   /** Names where the exit goes, e.g. "Leave room". */
   exitLabel: string;
   gameStatus: 'lobby' | 'playing' | 'ended';
-  allowUndo: boolean;
+  allowUndo?: boolean;
   /** Practice has no opponent to chat with, react to or buzz. */
   isAiMode: boolean;
   /** False when there is no move to take back yet. */
-  canUndo: boolean;
+  canUndo?: boolean;
   /** A take-back has been asked for and the opponent has not answered. */
-  undoPending: boolean;
+  undoPending?: boolean;
   /** A rematch has been offered and the opponent has not answered. */
   rematchPending: boolean;
   /** The room connection is gone, so another match cannot be started. */

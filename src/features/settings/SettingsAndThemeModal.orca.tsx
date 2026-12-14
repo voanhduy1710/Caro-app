@@ -139,6 +139,7 @@ export const SettingsAndThemeModalOrca: React.FC<SettingsAndThemeModalOrcaProps>
   isHost,
   gameStatus,
   myPiece = 'X',
+  practice = false,
   embedded = false,
 }) => {
   const dialogProps = useModalChrome(!embedded && isOpen, onClose, 'settings-modal-title');
@@ -266,21 +267,23 @@ export const SettingsAndThemeModalOrca: React.FC<SettingsAndThemeModalOrcaProps>
           ))}
         </Group>
 
-        <Group label={t('settings.takeBacks')} cols={2}>
-          {[
-            { label: t('settings.allowed'), val: true },
-            { label: t('settings.off'), val: false },
-          ].map((opt) => (
-            <Choice
-              key={String(opt.val)}
-              selected={settings.allowUndo === opt.val}
-              disabled={!canEditRules}
-              onClick={() => onUpdateSettings({ ...settings, allowUndo: opt.val })}
-            >
-              {opt.label}
-            </Choice>
-          ))}
-        </Group>
+        {!practice && (
+          <Group label={t('settings.takeBacks')} cols={2}>
+            {[
+              { label: t('settings.allowed'), val: true },
+              { label: t('settings.off'), val: false },
+            ].map((opt) => (
+              <Choice
+                key={String(opt.val)}
+                selected={settings.allowUndo === opt.val}
+                disabled={!canEditRules}
+                onClick={() => onUpdateSettings({ ...settings, allowUndo: opt.val })}
+              >
+                {opt.label}
+              </Choice>
+            ))}
+          </Group>
+        )}
 
         <Group label={t('settings.placementMode')} cols={2}>
           {[

@@ -150,9 +150,6 @@ export const App: React.FC = () => {
   const [gameResult, setGameResult] = useState<{ winner: string; reason: string } | null>(null);
   const [isAiMode, setIsAiMode] = useState<boolean>(false);
 
-  // 5-Second Self Undo Tracking Ref
-  const lastMoveTimestampRef = useRef<number>(0);
-
   // Timers state
   const [turnTimeLeft, setTurnTimeLeft] = useState<number>(DEFAULT_ROOM_SETTINGS.turnTimeSeconds);
   const [p1TotalTime, setP1TotalTime] = useState<number>(DEFAULT_ROOM_SETTINGS.totalTimeMinutes * 60);
@@ -182,8 +179,6 @@ export const App: React.FC = () => {
   // A rematch used to let an old search write its old board back over the new
   // one, which could leave a completed five-in-a-row game playable.
   const practiceGameGenerationRef = useRef(0);
-  /** Set by "Let bot play first": an emptied board (after take back) then gives the opening to the bot again. */
-  const botOpensRef = useRef(false);
   /** Counts bot sessions started here (a rematch is not a new one). A paired phone belongs to one, so a new one ends the pairing. */
   const [practiceGameNumber, setPracticeGameNumber] = useState(0);
 
@@ -407,32 +402,6 @@ export const App: React.FC = () => {
     else if (p2TotalTime <= 0 && previous.p2 > 0) handleGameOver('X', null, 'total_time_out');
   }, [p1TotalTime, p2TotalTime, gameStatus, roomSettings.totalTimeMinutes, handleGameOver]);
 
-  const executeUndoMove = useCallback((targetHistory: MoveHistoryItem[]) => {
-    practiceGameGenerationRef.current += 1;
-    cancelAiMove();
-    // The cancelled search never answers, so nothing else would clear this and the bot would wait forever.
-    setIsAiThinking(false);
-    const size = AI_BOARD_SIZE;
-    const newBoard = createEmptyBoard(size);
-
-    targetHistory.forEach((item) => {
-      newBoard[item.row][item.col] = item.piece;
-    });
-
-    setBoard(newBoard);
-    setMoveHistory(targetHistory);
-
-    if (targetHistory.length > 0) {
-      const last = targetHistory[targetHistory.length - 1];
-      setLastMove([last.row, last.col]);
-      setCurrentTurn(nextPiece(last.piece, roomSettings.playerMode === 'oneVsOneVsOne'));
-    } else {
-      setLastMove(null);
-      setCurrentTurn(firstTurnFor(botOpensRef.current));
-    }
-    setTurnTimeLeft(roomSettings.turnTimeSeconds);
-  }, [cancelAiMove, roomSettings.turnTimeSeconds]);
-
   const makeAiMove = useCallback(async (
     currentBoard: BoardMatrix,
     currentHistory: MoveHistoryItem[],
@@ -458,7 +427,7 @@ export const App: React.FC = () => {
       if (practiceGameGenerationRef.current === gameGeneration) setIsAiThinking(false);
     }
 
-    // A rematch, undo or return to the lobby may have landed while we waited.
+    // A rematch or return to the lobby may have landed while we waited.
     if (practiceGameGenerationRef.current !== gameGeneration) return;
     if (roomSettings.playerMode === 'oneVsOneVsOne') {
       const forced = forcedFourMoves(currentBoard, aiPiece);
@@ -516,7 +485,6 @@ export const App: React.FC = () => {
     setBoard(nextBoard);
     setLastMove([row, col]);
     setMoveHistory(updatedHistory);
-    lastMoveTimestampRef.current = Date.now();
     playMoveSound();
 
     const nextTurn = nextPiece(myPiece, roomSettings.playerMode === 'oneVsOneVsOne');
@@ -531,22 +499,6 @@ export const App: React.FC = () => {
     }
   };
 
-  // 5-Second Self-Undo Rule Handler
-  const handleUndoButtonClick = () => {
-    if (moveHistory.length === 0 || gameStatus !== 'playing') return;
-
-    const last = moveHistory[moveHistory.length - 1];
-    const elapsed = Date.now() - lastMoveTimestampRef.current;
-    const isWithin5s = elapsed <= 5000;
-    const isMyLastMove = last.piece === myPiece && currentTurn !== myPiece;
-
-    if (isWithin5s && isMyLastMove) {
-      executeUndoMove(moveHistory.slice(0, -1));
-    } else {
-      executeUndoMove(moveHistory.length >= 2 ? moveHistory.slice(0, -2) : []);
-    }
-  };
-
   const resetMatchState = useCallback(() => {
     practiceGameGenerationRef.current += 1;
     cancelAiMove();
@@ -555,7 +507,6 @@ export const App: React.FC = () => {
     setMoveHistory([]);
     setWinningLine(null);
     setGameResult(null);
-    botOpensRef.current = false;
     setCurrentTurn('X');
     setTurnTimeLeft(roomSettings.turnTimeSeconds);
     setP1TotalTime(roomSettings.totalTimeMinutes * 60);
@@ -575,7 +526,6 @@ export const App: React.FC = () => {
   const startBotGame = (rematch: boolean) => {
     if (roomActive) room.leaveRoom();
     setBotUrl(true);
-    botOpensRef.current = false;
     practiceGameGenerationRef.current += 1;
     if (!rematch) setPracticeGameNumber((n) => n + 1);
     matchOverRef.current = false;
@@ -603,7 +553,6 @@ export const App: React.FC = () => {
   // Hands the opening move to the bot. Only on a fresh board; the bot then answers like on any of its turns.
   const handleBotFirst = () => {
     if (!canLetBotOpen({ gameStatus, moveCount: moveHistory.length, threePlayer: roomSettings.playerMode === 'oneVsOneVsOne', currentTurn, myPiece, isAiThinking })) return;
-    botOpensRef.current = true;
     setCurrentTurn(firstTurnFor(true));
     setTurnTimeLeft(roomSettings.turnTimeSeconds);
   };
@@ -795,7 +744,7 @@ export const App: React.FC = () => {
   const roomPhase = room.state?.phase ?? 'waiting';
 
   // One object feeds both the board on screen and a paired phone.
-  const practiceProps: PracticeMatchViewProps | null = practiceInMatch ? { user, openProfileModal, settings: practiceSettings, board, placementCorners: practicePlacementCorners, onCellClick: handleCellClick, lastMove, winningLine, currentTurn, myPiece, gameStatus, gameResult, ratingNote, p1TotalTime, p2TotalTime, p1ElapsedTime, p2ElapsedTime, turnTimeLeft, isAiThinking, elapsedGameTime, moveHistory, sessionScore, onUndo: handleUndoButtonClick, onRematch: handleRematchButtonClick, onExit: requestExitMatch, onBotFirst: handleBotFirst, setOpponent: setSelectedOpponentProfile } : null;
+  const practiceProps: PracticeMatchViewProps | null = practiceInMatch ? { user, openProfileModal, settings: practiceSettings, board, placementCorners: practicePlacementCorners, onCellClick: handleCellClick, lastMove, winningLine, currentTurn, myPiece, gameStatus, gameResult, ratingNote, p1TotalTime, p2TotalTime, p1ElapsedTime, p2ElapsedTime, turnTimeLeft, isAiThinking, elapsedGameTime, moveHistory, sessionScore, onRematch: handleRematchButtonClick, onExit: requestExitMatch, onBotFirst: handleBotFirst, setOpponent: setSelectedOpponentProfile } : null;
 
   // A room and a bot session both keep their pairing across rematches.
   const pairSource: PairSource | null = roomActive
@@ -1012,6 +961,7 @@ export const App: React.FC = () => {
         : ('playing' as const)
       : gameStatus,
     myPiece: roomActive ? (room.mySeat ?? undefined) : myPiece,
+    practice: !roomActive && isAiMode,
   };
 
   const playNowFromHistory = () => {

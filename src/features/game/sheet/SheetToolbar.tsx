@@ -26,7 +26,7 @@ import {
   Undo2,
   WrapText,
 } from 'lucide-react';
-import { SHEET_ZOOM_STEPS, stepSheetZoom, useSheetActions, useSheetUi } from '../sheetBridge';
+import { SHEET_ZOOM_STEPS, stepSheetZoom, useSheetActions, useSheetMatch, useSheetUi } from '../sheetBridge';
 import { isActionReady } from './runAction';
 import { SheetDropdownButton } from './SheetMenus';
 import type { SheetMenuItem } from './menuTypes';
@@ -118,6 +118,7 @@ interface SheetToolbarProps {
 /** Memoised: SheetChrome re-renders on every hovered cell, this does not need to. */
 export const SheetToolbar = memo(({ compact, onToggleCompact }: SheetToolbarProps) => {
   const actions = useSheetActions();
+  const practice = useSheetMatch()?.isAiMode ?? false;
   const ui = useSheetUi();
   const zoomPercent = Math.round(ui.zoom * 100);
   // The font-size box tracks the zoom, since − and + are what drive it.
@@ -155,14 +156,16 @@ export const SheetToolbar = memo(({ compact, onToggleCompact }: SheetToolbarProp
         </button>
         <Divider />
 
-        <ToolButton
-          title="Hoàn tác (Ctrl+Z)"
-          ariaLabel={`Hoàn tác (${undo?.label || 'xin đi lại nước vừa đánh'})`}
-          onClick={sheetUndo}
-          disabled={!isActionReady(undo)}
-        >
-          <Undo2 {...ICON} />
-        </ToolButton>
+        {!practice && (
+          <ToolButton
+            title="Hoàn tác (Ctrl+Z)"
+            ariaLabel={`Hoàn tác (${undo?.label || 'xin đi lại nước vừa đánh'})`}
+            onClick={sheetUndo}
+            disabled={!isActionReady(undo)}
+          >
+            <Undo2 {...ICON} />
+          </ToolButton>
+        )}
         <ToolButton
           title="Làm lại (Ctrl+Y)"
           ariaLabel={`Làm lại (${rematch?.label || 'ván mới hoặc tái đấu'})`}

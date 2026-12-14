@@ -6,7 +6,7 @@
 import type { PracticeMatchViewProps, PracticeRematchOptions } from '../../app/PracticeMatchView';
 
 /** Callbacks a phone may trigger on the desktop's match. */
-export const PRACTICE_CALLS = ['onCellClick', 'onUndo', 'onRematch', 'onBotFirst'] as const;
+export const PRACTICE_CALLS = ['onCellClick', 'onRematch', 'onBotFirst'] as const;
 
 type LocalKey = 'user' | 'openProfileModal' | 'setOpponent' | 'onExit';
 const LOCAL_KEYS: readonly LocalKey[] = ['user', 'openProfileModal', 'setOpponent', 'onExit'];
@@ -52,7 +52,6 @@ export const createRemotePracticeProps = (
   onExit: local.onExit,
   onCellClick: (...args) => call('onCellClick', args),
   // Buttons pass their click event; only the action itself travels.
-  onUndo: () => call('onUndo', []),
   onRematch: () => {
     if (!confirmRematch) {
       call('onRematch', []);

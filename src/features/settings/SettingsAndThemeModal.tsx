@@ -30,6 +30,8 @@ export interface SettingsAndThemeModalProps {
   gameStatus: 'lobby' | 'playing' | 'ended';
   /** Which seat the player holds, so the piece-colour rows can name it. */
   myPiece?: 'X' | 'O' | 'T';
+  /** Opened over a bot game, which has no take-back rule. */
+  practice?: boolean;
 }
 
 /**
@@ -146,6 +148,7 @@ const SettingsAndThemeModalDefault: React.FC<SettingsAndThemeModalProps> = ({
   isHost,
   gameStatus,
   myPiece = 'X',
+  practice = false,
 }) => {
   const dialogProps = useModalChrome(isOpen, onClose, 'settings-modal-title');
   const { theme: uiTheme, setTheme: setUiTheme } = useUiTheme();
@@ -254,21 +257,23 @@ const SettingsAndThemeModalDefault: React.FC<SettingsAndThemeModalProps> = ({
 
             {/* A boolean is still "pick one of these", so it is the same control
                 rather than the one checkbox in the dialog. */}
-            <Group label={t('settings.takeBacks')} cols={2}>
-              {[
-                { label: t('settings.allowed'), val: true },
-                { label: t('settings.off'), val: false },
-              ].map((opt) => (
-                <Choice
-                  key={String(opt.val)}
-                  selected={settings.allowUndo === opt.val}
-                  disabled={!canEditRules}
-                  onClick={() => onUpdateSettings({ ...settings, allowUndo: opt.val })}
-                >
-                  {opt.label}
-                </Choice>
-              ))}
-            </Group>
+            {!practice && (
+              <Group label={t('settings.takeBacks')} cols={2}>
+                {[
+                  { label: t('settings.allowed'), val: true },
+                  { label: t('settings.off'), val: false },
+                ].map((opt) => (
+                  <Choice
+                    key={String(opt.val)}
+                    selected={settings.allowUndo === opt.val}
+                    disabled={!canEditRules}
+                    onClick={() => onUpdateSettings({ ...settings, allowUndo: opt.val })}
+                  >
+                    {opt.label}
+                  </Choice>
+                ))}
+              </Group>
+            )}
 
             <Group label={t('settings.placementMode')} cols={2}>
               {[

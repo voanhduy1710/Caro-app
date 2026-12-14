@@ -1,5 +1,9 @@
 # Task list
 
+## 2026-12-14 — remove undo from play-with-bot, commit, push, deploy
+- ✅ 1. Play-with-bot mode: undo removed (button, Ctrl+Z, spreadsheet toolbar/menu/help, take-back setting during a bot game, paired-phone call, bot-only code and text). Online rooms keep take-back. tsc, build, vitest 414 passed (1 skipped), oxlint no new warnings; checked in a local preview build
+- ⏳ 09:25 worker — 2. commit, push to origin main, wait for the Vercel production deploy, check the live site
+
 ## 2026-12-04 — commit, push, deploy (reactions follow-up)
 - ✅ 1. Commit and push: 29d2ed6 (with dbfb643, 10d2387) pushed to origin main on voanhduy1710/Caro-app using the voanhduy1710 gh account (cntt-atino has no access)
 - ✅ 2. Deploy to Vercel: deploy_vercel.ps1 READY, aliased https://caro-app-tau.vercel.app; live bundle index-ChwN0q3R.js has the new reaction code

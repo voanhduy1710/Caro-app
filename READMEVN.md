@@ -53,7 +53,7 @@
 - **Ctrl+Q** là phím tắt sếp: chuyển tức thì giữa bàn cờ và một báo cáo tài chính giả trông rất thuyết phục, kể cả khi bạn đang gõ chữ
 - Khung chat trở thành bảng **Comments** với avatar chữ cái, trả lời, biểu tượng cảm xúc và ảnh đính kèm (nhấp để phóng to)
 - **Ctrl+`** mở và đóng bảng bình luận (Ctrl+Alt+M cũng dùng được); khi mở, con trỏ nằm sẵn trong ô bình luận
-- Các phím tắt khác của Sheets được ánh xạ sang thao tác trong game: Ctrl+Z đi lại nước, Ctrl+Y chơi lại, Ctrl+plus / Ctrl+minus / Ctrl+0 để thu phóng, Ctrl+/ hiển thị toàn bộ phím tắt
+- Các phím tắt khác của Sheets được ánh xạ sang thao tác trong game: Ctrl+Z đi lại nước (chỉ trong phòng online), Ctrl+Y chơi lại, Ctrl+plus / Ctrl+minus / Ctrl+0 để thu phóng, Ctrl+/ hiển thị toàn bộ phím tắt
 - Âm thanh trò chơi được tắt khi báo cáo giả đang hiển thị trên màn hình
 
 ### Điểm xếp hạng và cấp bậc
