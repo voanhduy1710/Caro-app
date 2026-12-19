@@ -1,5 +1,10 @@
 # Task list
 
+## 2026-12-19 — unrated online games: backfill + root cause
+- ✅ 1. Manual backfill of the 18/12 30x30 game, Thích Đếm Tiền beat hduxn_g.204 (owner-approved): gomoku_matches row 58b76a43-5bb9-442b-bd2a-9bb3e769c0db (ts 2026-12-18 10:00 UTC, seat_log.manual_backfill=true, no game_id), +23 / -23 with the server formula. Thích Đếm Tiền 1003 -> 1026 (wins 12->13, streak -7 -> 1); hduxn_g.204 1179 -> 1156 (losses 2->3, streak -2 -> -3). Applied to Supabase in one transaction; game 7wwa2r88a1550ivh and all other rows untouched
+- ⚠️ 2. Root cause of the missing seat ticket: not proven (no service worker / stale bundle). Closed the likely gap instead, see point 3
+- ✅ 3. Login changed under a room (another tab / expired session / sign-out): no seat ticket is requested for the wrong account, the player gets a warning and a clear 'Not rated' note, and between games a member re-announces its profile with the resume token. tsc, vitest 423 passed (9 new). Commit and deploy: see git log
+
 ## 2026-12-19 — match history card: WIN vs hduxn_g.204, 30x30, 0 ELO
 - ✅ 1. Root cause: the card is a device-only copy of an online game (history writes it with delta 0, always). The server has no row, claim or seat ticket for that game; hduxn_g.204 has no seat ticket since 14/12, so submit-match could not rate it. No ELO was lost by a bug in the rating math. Fix: such cards (and server rows recorded unrated) now show "No rating" instead of "0 ELO". tsc, vitest 414 passed. Commit e0b75a4 pushed to origin main; Vercel git deploy live (bundle index-BMmYF9Fj.js contains the change); deploy_vercel.ps1 not run (no token in worktree)
 - ⚠️ 2. Backfill of ELO: nothing written to the database; waiting for the owner's decision

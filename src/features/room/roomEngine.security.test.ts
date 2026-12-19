@@ -171,3 +171,15 @@ describe('session score', () => {
     expect(result.state.room.score.O).toBe(1);
   });
 });
+
+describe('re-announcing after the login changed', () => {
+  it('a member with the resume token comes back under the new account, keeping the seat', () => {
+    const f = hello(fresh(), friend, 'tabfriend', 1);
+    const other = { uid: 'other-uid', name: 'Friend', isGuest: false };
+    const back = hello(f.state, other, 'tabfriend', 5_000, { memberId: f.id, token: f.token });
+    expect(back.id).toBe(f.id);
+    expect(back.welcome.resumed).toBe(true);
+    expect(back.state.room.members.find((m) => m.id === f.id)?.profile.uid).toBe('other-uid');
+    expect(back.state.room.seats.O).toBe(f.id);
+  });
+});

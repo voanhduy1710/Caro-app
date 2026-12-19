@@ -8,6 +8,7 @@ import type { Clocks, Game, GameResult, RoomState } from './roomEngine';
 import type { Intent, IntentPayloads, RatingReportStatus, Seat } from './protocol';
 import { buildRatedBody, verifyResult } from './ratingCheck';
 import { signed } from './roomRating';
+import { LOGIN_CHANGED_NOTE, loginDiffersFromSeat, seatedRatedUid } from './roomAccount';
 
 interface RoomRatingState {
   mirror: RoomState | null;
@@ -28,6 +29,8 @@ interface CreateRoomRatingsOptions {
   sendIntent: (intent: Intent) => boolean;
   setRatingNotes: (update: (previous: Record<string, string>) => Record<string, string>) => void;
   writeHandled: (handled: string[]) => void;
+  /** Tells the player something now, outside any game's result (a toast). */
+  warn?: (text: string) => void;
 }
 
 /** submit-match's reasons for keeping a game off the ratings, as a player reads them. */
@@ -45,7 +48,18 @@ const REFUSED_NOTES: Record<string, string> = {
   no_game_id: 'Not rated.',
 };
 
-export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, writeHandled }: CreateRoomRatingsOptions) => {
+/** The live session (not the React copy of it) still belongs to the seated account. */
+const ticketSessionMatches = async (uid: string): Promise<boolean> => {
+  if (!supabase) return true;
+  try {
+    return (await supabase.auth.getSession()).data.session?.user.id === uid;
+  } catch {
+    return true;
+  }
+};
+
+export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, writeHandled, warn }: CreateRoomRatingsOptions) => {
+  const warnedLoginChange = new Set<string>();
   const setRatingNote = (gameId: string, text: string) =>
     setRatingNotes((previous) => (previous[gameId] === text ? previous : { ...previous, [gameId]: text }));
 
@@ -74,12 +88,16 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     const isSubmitter = rating.status === 'pending' && rating.submitters.includes(seat);
     const user = userRef.current;
     if (!user || user.isGuest || user.uid !== player.uid || !player.rated || !supabase) {
+      // Seated as a registered account, but this browser is logged in as someone
+      // else: say so instead of leaving the game quietly unrated.
+      if (player.rated && loginDiffersFromSeat(player.uid, user)) setRatingNote(result.gameId, LOGIN_CHANGED_NOTE);
       if (isSubmitter) report(result.gameId, 'skipped', 'no_session');
       return;
     }
     let sessionUid: string | null = null;
     try { sessionUid = (await supabase.auth.getSession()).data.session?.user.id ?? null; } catch { /* treated as signed out */ }
     if (sessionUid !== player.uid) {
+      setRatingNote(result.gameId, LOGIN_CHANGED_NOTE);
       if (isSubmitter) report(result.gameId, 'skipped', 'no_session');
       return;
     }
@@ -148,16 +166,35 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     const memberId = state.memberId;
     const user = userRef.current;
     const game = room?.game;
-    if (!room || room.mode === 'casual' || !game || !memberId || !user || user.isGuest) return;
+    if (!room || room.mode === 'casual' || !game || !memberId) return;
     if (!['opening', 'countdown', 'playing', 'paused'].includes(room.phase)) return;
     const seat = seatOf(room, memberId);
     const member = room.members.find((candidate) => candidate.id === memberId);
     if (!seat || !member?.profile.rated || seat === 'T') return;
+    // A ticket is written under the browser's login. If that is no longer the
+    // account seated here, it would be a ticket for the wrong player and the
+    // game could never be rated, so none is requested and the player is told.
+    if (loginDiffersFromSeat(seatedRatedUid(room, memberId), user)) {
+      if (!warnedLoginChange.has(game.id)) {
+        warnedLoginChange.add(game.id);
+        warn?.(LOGIN_CHANGED_NOTE);
+      }
+      return;
+    }
+    if (!user || user.isGuest) return;
     const doubleDown = game.doubleDown?.accepted === true;
     const key = `${game.id}:${seat}${doubleDown ? ':dd' : ''}`;
     if (state.tickets.has(key) || state.ticketRequests.has(key)) return;
     state.ticketRequests.add(key);
-    void requestSeatTicket(game.id, seat, room.roomId, doubleDown)
+    void ticketSessionMatches(member.profile.uid)
+      .then((ok) => {
+        if (ok) return requestSeatTicket(game.id, seat, room.roomId, doubleDown);
+        if (!warnedLoginChange.has(game.id)) {
+          warnedLoginChange.add(game.id);
+          warn?.(LOGIN_CHANGED_NOTE);
+        }
+        return false;
+      })
       .then((saved) => saved ? (state.tickets.add(key), resendPendingRatedResults().then(() => handlersRef.current.onRated?.())) : undefined)
       .finally(() => {
         state.ticketRequests.delete(key);

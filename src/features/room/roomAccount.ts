@@ -1,0 +1,45 @@
+import type { UserProfile } from '../auth/AuthContext';
+import type { RoomState } from './roomEngine';
+
+/**
+ * A room announces who a player is once, when they join. The browser's login
+ * can change after that: another tab signs in as someone else (the session is
+ * shared by every tab), the session expires, or the player signs out. Seat
+ * tickets and result submissions use the browser's current login, so when it no
+ * longer matches the seated player the game cannot be rated for either name.
+ */
+
+/** Phases in which a game is on the board; the seat identity must not move then. */
+export const GAME_PHASES: ReadonlyArray<RoomState['phase']> = ['opening', 'countdown', 'playing', 'paused'];
+
+/** The uid this member was announced with, when they hold a rated (registered) identity. */
+export const seatedRatedUid = (room: RoomState | null, memberId: string | null): string | null => {
+  if (!room || !memberId) return null;
+  const profile = room.members.find((member) => member.id === memberId)?.profile;
+  return profile?.rated ? profile.uid : null;
+};
+
+/**
+ * True when the player is seated under a registered account but the browser is
+ * now logged in as someone else, or as nobody. `sessionUid` is the live
+ * session's uid when known, else the signed-in profile's.
+ */
+export const loginDiffersFromSeat = (seatedUid: string | null, user: UserProfile | null, sessionUid?: string | null): boolean => {
+  if (!seatedUid) return false;
+  const current = sessionUid !== undefined ? sessionUid : user && !user.isGuest ? user.uid : null;
+  return current !== seatedUid;
+};
+
+/**
+ * A member may be re-announced (a fresh HELLO with their resume token) when the
+ * login has changed to a known profile and no game is on the board. A player
+ * with no profile yet (still loading) is never re-announced.
+ */
+export const shouldReannounce = (room: RoomState | null, memberId: string | null, user: UserProfile | null): boolean => {
+  if (!room || !memberId || !user || GAME_PHASES.includes(room.phase)) return false;
+  const profile = room.members.find((member) => member.id === memberId)?.profile;
+  return !!profile && profile.uid !== user.uid;
+};
+
+export const LOGIN_CHANGED_NOTE =
+  'Not rated: this browser is signed in as a different account than the one seated in this room. Leave and rejoin the room to play as the new account.';

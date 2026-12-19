@@ -45,6 +45,7 @@ import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
 import { createRoomActions } from './useRoomActions';
 import { createRoomHost } from './useRoomHost';
 import { createRoomLifecycle } from './useRoomLifecycle';
+import { GAME_PHASES, shouldReannounce } from './roomAccount';
 import { createRoomRatings } from './useRoomRatings';
 import { useRoomTiming } from './useRoomTiming';
 import {
@@ -153,6 +154,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       hostLostSince: null as number | null,
       lastRetryAt: 0,
       connectAttempts: 0,
+      /** The login uid a profile refresh was last tried for, so a host that keeps the old one is not asked again and again. */
+      identityAttemptUid: null as string | null,
       joinStartedAt: 0,
       lastRejected: null as HostMessagePayloads['REJECTED'] | null,
       loop: null as ReturnType<typeof setInterval> | null,
@@ -539,6 +542,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       sendIntent,
       setRatingNotes,
       writeHandled: (handled) => writeJson(sessionStorage, HANDLED_RESULTS_KEY, handled),
+      warn: notice,
     });
 
     const lifecycle = createRoomLifecycle({
@@ -599,9 +603,30 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       return true;
     };
 
+    /**
+     * The browser's login changed after this member joined (another tab signed
+     * in as someone else, the session expired). Between games, say HELLO again
+     * with the resume token so the room, the seat tickets and the submitted
+     * result all name the same account. During a game the seat's identity must
+     * not move; requestTickets warns instead.
+     */
+    const refreshIdentity = () => {
+      const current = userRef.current;
+      if (r.role !== 'member' || r.terminal || !r.welcomed || !r.hostConn?.open) return;
+      if (!shouldReannounce(r.mirror, r.memberId, current)) {
+        // Identity agrees (or a game is on): forget the earlier attempt.
+        if (!r.mirror || !GAME_PHASES.includes(r.mirror.phase)) r.identityAttemptUid = null;
+        return;
+      }
+      if (r.identityAttemptUid === current?.uid) return;
+      r.identityAttemptUid = current?.uid ?? null;
+      connectToHost();
+    };
+
     return {
       r,
       actions,
+      refreshIdentity,
       claimLostHostWin,
        createRoom: lifecycle.createRoom,
        joinRoom: lifecycle.joinRoom,
@@ -636,6 +661,11 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     core.processResults();
     core.requestTickets();
   }, [core, state, user]);
+
+  // The login changed under a member already in the room: announce the new one.
+  useEffect(() => {
+    core.refreshIdentity();
+  }, [core, state?.phase, user?.uid]);
 
   // A few frames a second while anything on screen counts down.
   const needsFrames =
