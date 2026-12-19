@@ -1,5 +1,9 @@
 # Task list
 
+## 2026-12-19 — match history card: WIN vs hduxn_g.204, 30x30, 0 ELO
+- ✅ 1. Root cause: the card is a device-only copy of an online game (history writes it with delta 0, always). The server has no row, claim or seat ticket for that game; hduxn_g.204 has no seat ticket since 14/12, so submit-match could not rate it. No ELO was lost by a bug in the rating math. Fix: such cards (and server rows recorded unrated) now show "No rating" instead of "0 ELO". tsc, vitest 414 passed. Committed, pushed, deployed (see below)
+- ⚠️ 2. Backfill of ELO: nothing written to the database; waiting for the owner's decision
+
 ## 2026-12-14 — remove undo from play-with-bot, commit, push, deploy
 - ✅ 1. Play-with-bot mode: undo removed (button, Ctrl+Z, spreadsheet toolbar/menu/help, take-back setting during a bot game, paired-phone call, bot-only code and text). Online rooms keep take-back. tsc, build, vitest 414 passed (1 skipped), oxlint no new warnings; checked in a local preview build
 - ✅ 2. b8f7678 pushed to origin main; Vercel git deploy dpl_77zuxLB75iaBBbryeXxGWbh2b7JN READY, https://caro-app-tau.vercel.app (bundle index-Cl9a7xhd.js). Live check as guest: bot replied, no take-back button, Ctrl+Z does nothing; a private room still shows Take back. No migrations or env changes
