@@ -1,7 +1,7 @@
 # Task list
 
 ## 2026-12-19 — match history card: WIN vs hduxn_g.204, 30x30, 0 ELO
-- ✅ 1. Root cause: the card is a device-only copy of an online game (history writes it with delta 0, always). The server has no row, claim or seat ticket for that game; hduxn_g.204 has no seat ticket since 14/12, so submit-match could not rate it. No ELO was lost by a bug in the rating math. Fix: such cards (and server rows recorded unrated) now show "No rating" instead of "0 ELO". tsc, vitest 414 passed. Committed, pushed, deployed (see below)
+- ✅ 1. Root cause: the card is a device-only copy of an online game (history writes it with delta 0, always). The server has no row, claim or seat ticket for that game; hduxn_g.204 has no seat ticket since 14/12, so submit-match could not rate it. No ELO was lost by a bug in the rating math. Fix: such cards (and server rows recorded unrated) now show "No rating" instead of "0 ELO". tsc, vitest 414 passed. Commit e0b75a4 pushed to origin main; Vercel git deploy live (bundle index-BMmYF9Fj.js contains the change); deploy_vercel.ps1 not run (no token in worktree)
 - ⚠️ 2. Backfill of ELO: nothing written to the database; waiting for the owner's decision
 
 ## 2026-12-14 — remove undo from play-with-bot, commit, push, deploy
