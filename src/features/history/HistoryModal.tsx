@@ -87,6 +87,7 @@ const HistoryModalDefault: React.FC<HistoryModalProps> = ({ isOpen, onClose, onP
               const opponentName = isP1 ? m.player2Name : m.player1Name;
               const delta = isP1 ? m.eloDeltaPlayer1 : m.eloDeltaPlayer2;
               const isPractice = m.mode === 'ai';
+              const noRating = isPractice || m.ratingState !== undefined;
 
               return (
                 <div
@@ -128,7 +129,7 @@ const HistoryModalDefault: React.FC<HistoryModalProps> = ({ isOpen, onClose, onP
                   <div className="text-right font-mono">
                     {/* Practice never touches the rating, so claiming "0 ELO"
                         would read as a result rather than as not applicable. */}
-                    {isPractice ? (
+                    {noRating ? (
                       <div className="text-xs font-medium text-subtle">No rating</div>
                     ) : (
                       <div

@@ -81,6 +81,7 @@ export const fetchUserMatchHistory = async (userUid: string): Promise<MatchRecor
           eloDeltaPlayer2: row.elo_delta_player2 ?? 0,
           timestamp: new Date(row.timestamp).getTime(),
           gameId: row.game_id ?? undefined,
+          ...(row.unrated_reason ? { ratingState: 'unrated' as const } : {}),
         }));
 
         // Practice games not yet uploaded, and online games whose rating could
@@ -89,10 +90,13 @@ export const fetchUserMatchHistory = async (userUid: string): Promise<MatchRecor
         const practice = remotePractice ?? [];
         const onServer = new Set(records.map((r) => r.gameId).filter(Boolean));
         const practiceOnServer = new Set(practice.map((r) => r.id));
-        const localOnly = local.filter((m) =>
-          m.mode === 'ai'
-            ? !practiceOnServer.has(m.id)
-            : m.gameId !== undefined && !onServer.has(m.gameId));
+        const localOnly = local
+          .filter((m) =>
+            m.mode === 'ai'
+              ? !practiceOnServer.has(m.id)
+              : m.gameId !== undefined && !onServer.has(m.gameId))
+          // A local online record always carries delta 0; that is not a result.
+          .map((m) => (m.mode === 'ai' ? m : { ...m, ratingState: 'unconfirmed' as const }));
         return [...records, ...practice, ...localOnly].sort((a, b) => b.timestamp - a.timestamp);
       }
     } catch (e) {

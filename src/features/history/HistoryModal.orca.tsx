@@ -133,6 +133,7 @@ export const HistoryModalOrca: React.FC<HistoryModalOrcaProps> = ({ isOpen, onCl
         const opponentName = isP1 ? m.player2Name : m.player1Name;
         const delta = isP1 ? m.eloDeltaPlayer1 : m.eloDeltaPlayer2;
         const isPractice = m.mode === 'ai';
+        const noRating = isPractice || m.ratingState !== undefined;
         const clockText = m.timerConfig && m.timerConfig !== '0m / 0s' ? m.timerConfig : null;
 
         return (
@@ -182,7 +183,7 @@ export const HistoryModalOrca: React.FC<HistoryModalOrcaProps> = ({ isOpen, onCl
             <div className="shrink-0 text-right font-mono tabular-nums">
               {/* Practice never touches the rating, so "0 ELO" would read as a
                   result rather than as not applicable. */}
-              {isPractice ? (
+              {noRating ? (
                 <span className="text-xs font-medium text-subtle">No rating</span>
               ) : (
                 <span
