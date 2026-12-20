@@ -13,6 +13,10 @@
 - ✅ 1. Play-with-bot mode: undo removed (button, Ctrl+Z, spreadsheet toolbar/menu/help, take-back setting during a bot game, paired-phone call, bot-only code and text). Online rooms keep take-back. tsc, build, vitest 414 passed (1 skipped), oxlint no new warnings; checked in a local preview build
 - ✅ 2. b8f7678 pushed to origin main; Vercel git deploy dpl_77zuxLB75iaBBbryeXxGWbh2b7JN READY, https://caro-app-tau.vercel.app (bundle index-Cl9a7xhd.js). Live check as guest: bot replied, no take-back button, Ctrl+Z does nothing; a private room still shows Take back. No migrations or env changes
 
+## 2026-12-11 — 0-Elo games vs Thích Đếm Tiến
+- ✅ 1. Use Supabase MCP to give the 0-Elo (unrated) games real Elo, same math: 6 `pair_gain_cap` games (Trẻ người Nonstop beat Thích Đếm Tiền; 1 on 12-09, 5 on 12-11) re-rated by replaying the pair's games in order (K=32, no double-down): +14/+10/+10/+10/+10/+9. Users: Trẻ người Nonstop 1241→1304, W 26, streak 3; Thích Đếm Tiền 1181→1118, L 21, streak −3. Applied to live Supabase (data only, no migration). Clipped +8 game (3vk1ylz3oex9d25w) left as is. Cap rule itself unchanged, so new games will be capped again
+- ✅ 2. Rename Thích Đếm Tiền → Thích Giai Múi: gomoku_users.display_name, all 30 match rows + 30 claims, 1 practice row, auth full_name. Login username `thichdemtien` kept. Applied to live Supabase; verified 0 rows left with the old name
+
 ## 2026-12-04 — commit, push, deploy (reactions follow-up)
 - ✅ 1. Commit and push: 29d2ed6 (with dbfb643, 10d2387) pushed to origin main on voanhduy1710/Caro-app using the voanhduy1710 gh account (cntt-atino has no access)
 - ✅ 2. Deploy to Vercel: deploy_vercel.ps1 READY, aliased https://caro-app-tau.vercel.app; live bundle index-ChwN0q3R.js has the new reaction code
