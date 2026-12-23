@@ -34,3 +34,7 @@ export const summarizeReactions = (reactions: ChatReactions | undefined) => {
     .sort((a, b) => b[1].length - a[1].length || REACTION_KEYS.indexOf(a[0]) - REACTION_KEYS.indexOf(b[0]))
     .map(([key, names]) => ({ key, names }));
 };
+
+/** Space a bubble keeps below itself so the strip stays off the next line. */
+export const reactionRoom = (reactions: ChatReactions | undefined, canReact: boolean): string =>
+  reactions ? 'mb-5' : canReact ? 'mb-3' : '';

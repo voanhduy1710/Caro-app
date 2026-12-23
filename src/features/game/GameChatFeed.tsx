@@ -11,6 +11,7 @@ import { useIsOrca } from '../theme/uiStyle';
 import { jumpTo } from './chatJump';
 import { GameChatFeedOrca } from './GameChatFeed.orca';
 import { MessageReactions } from './MessageReactions';
+import { reactionRoom } from './chatReactions';
 import type { ReactionKey } from './chatReactions';
 
 export interface GameChatFeedProps {
@@ -51,7 +52,7 @@ const GameChatFeedDefault: React.FC<GameChatFeedProps> = ({ messages, emptyText,
   return <div key={m.id} data-chat-id={m.id} className={`group flex items-end gap-1.5 rounded-md ${mine ? 'justify-end' : 'justify-start'}`}>
     {!mine && <img src={getAvatarPublicUrl(avatarFor?.(m) ?? m.senderAvatar ?? opponent?.photoURL)} alt="" aria-hidden="true" onError={(e) => { e.currentTarget.onerror = null; e.currentTarget.src = getAvatarPublicUrl(); }} className="w-6 h-6 rounded-full border border-line bg-surface object-contain shrink-0 mb-0.5" />}
     {mine && replyButton}
-    <div className={`relative max-w-[78%] min-w-0 rounded-md border px-3 py-2 ${m.reactions ? 'mb-3' : ''} ${mine ? 'bg-accent border-accent text-accent-fg rounded-br-sm' : 'bg-surface border-line text-ink rounded-bl-sm'}`}>
+    <div className={`relative max-w-[78%] min-w-0 rounded-md border px-3 py-2 ${reactionRoom(m.reactions, Boolean(onReact))} ${mine ? 'bg-accent border-accent text-accent-fg rounded-br-sm' : 'bg-surface border-line text-ink rounded-bl-sm'}`}>
       {!mine && <div className="text-[10px] font-semibold text-muted mb-0.5">{m.sender}</div>}
       {m.replyTo && <button type="button" onClick={() => jumpTo(listRef.current, m.replyTo!.id)} title={t('game.showAnswered')} className={`mb-1 block w-full min-w-0 rounded-sm border-l-2 px-2 py-1 text-left text-[11px] leading-snug ${mine ? 'border-accent-fg/60 bg-accent-fg/15 text-accent-fg/85' : 'border-accent bg-surface-2 text-muted'}`}>
         <span className="block truncate font-semibold">{m.replyTo.sender}</span>

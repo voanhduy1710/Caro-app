@@ -25,7 +25,9 @@ const canHover = () => typeof window !== 'undefined' && window.matchMedia?.('(ho
  * A messenger-style reaction strip on a chat bubble's bottom corner: the
  * reactions it has so far (most used first, with a count), and a like button
  * that likes with a click and, on hover or tap, opens the eight reactions.
- * The bubble must be `relative`.
+ * It is the bubble's last child and hangs over its bottom edge: it adds no
+ * height, but a short bubble widens to hold it, so it never leaves the column.
+ * The bubble leaves room below with `reactionRoom`.
  */
 export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, mine, selfId, onReact, orca = false }) => {
   const t = useT();
@@ -97,17 +99,17 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
   return (
     <div
       ref={rootRef}
-      className={`absolute -bottom-3 z-10 flex items-center gap-1 ${mine ? 'left-1 flex-row-reverse' : 'right-1'}`}
+      className={`relative z-10 -mx-2 -mb-7 flex w-fit items-center gap-1 ${mine ? 'flex-row-reverse' : 'ml-auto'}`}
     >
       {total > 0 && (
         <span
           role="img"
           title={who}
           aria-label={`${t('game.reactions')}: ${who.replace(/\n/g, '; ')}`}
-          className={`flex h-5 items-center gap-0.5 rounded-full px-1 text-[10px] font-medium tabular-nums text-muted ${chip}`}
+          className={`flex h-7 shrink-0 items-center gap-1 rounded-full px-1.5 text-[13px] font-semibold tabular-nums text-muted ${chip}`}
         >
           {groups.slice(0, 3).map((group) => (
-            <img key={group.key} src={reactionSrc(group.key)} alt="" draggable={false} className="h-3.5 w-3.5 select-none object-contain" />
+            <img key={group.key} src={reactionSrc(group.key)} alt="" draggable={false} className="h-[22px] w-auto max-w-none shrink-0 select-none" />
           ))}
           {total > 1 && <span className="pr-0.5">{total}</span>}
         </span>
@@ -124,11 +126,11 @@ export const MessageReactions: React.FC<MessageReactionsProps> = ({ message, min
               if (!canHover() && !open) return show();
               toggle('like');
             }}
-            className={`flex h-5 w-5 cursor-pointer items-center justify-center rounded-full ${chip} transition ${
+            className={`flex h-7 w-7 cursor-pointer items-center justify-center rounded-full ${chip} transition ${
               open ? 'opacity-100' : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-70'
             }`}
           >
-            <ThumbsUp size={11} strokeWidth={2} className="text-muted" aria-hidden="true" />
+            <ThumbsUp size={16} strokeWidth={2} className="text-muted" aria-hidden="true" />
           </button>
           {open && (
             <div

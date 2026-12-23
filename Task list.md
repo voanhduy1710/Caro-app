@@ -1,5 +1,8 @@
 # Task list
 
+## 2026-12-23 — bigger message reactions
+- ✅ 1. Make the reaction in message bigger: emoji 14px box -> 22px tall (wide ones like Party were only 7px tall), pill and react button 20 -> 28px, count 10 -> 13px, thumb 11 -> 16px; short bubbles widen to fit the pill, so it is no longer cut off. Default and Orca style, light and dark, 320px and 1440px, match chat and chat room checked in a local browser with guests. tsc, build, vitest 423 passed (1 skipped), no new oxlint warnings. Committed on branch cntt-atino/bigger-message-reactions; not pushed, not deployed (waiting for the owner)
+
 ## 2026-12-19 — unrated online games: backfill + root cause
 - ✅ 1. Manual backfill of the 18/12 30x30 game, Thích Đếm Tiền beat hduxn_g.204 (owner-approved): gomoku_matches row 58b76a43-5bb9-442b-bd2a-9bb3e769c0db (ts 2026-12-18 10:00 UTC, seat_log.manual_backfill=true, no game_id), +23 / -23 with the server formula. Thích Đếm Tiền 1003 -> 1026 (wins 12->13, streak -7 -> 1); hduxn_g.204 1179 -> 1156 (losses 2->3, streak -2 -> -3). Applied to Supabase in one transaction; game 7wwa2r88a1550ivh and all other rows untouched
 - ⚠️ 2. Root cause of the missing seat ticket: not proven (no service worker / stale bundle). Closed the likely gap instead, see point 3
