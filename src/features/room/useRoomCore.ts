@@ -47,6 +47,7 @@ import { claimLostHost } from './hostLossClaim';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
 import { createConnectionWatch, reachesServer } from './ownConnection';
 import { DIAL_MS, redialDue } from './redial';
+import type { SeatNotice } from './seatTickets';
 import { createRoomActions } from './useRoomActions';
 import { createRoomHost } from './useRoomHost';
 import { createRoomLifecycle } from './useRoomLifecycle';
@@ -128,6 +129,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
   const [seatOpened, setSeatOpened] = useState<SeatOpenedNotice | null>(null);
   /** Rating news this device learned from the server, by game id. */
   const [ratingNotes, setRatingNotes] = useState<Record<string, string>>({});
+  const [seatNotices, setSeatNotices] = useState<Record<string, SeatNotice | null>>({});
   /** Re-renders a few times a second while something on screen counts down. */
   const [, setFrame] = useState(0);
 
@@ -180,9 +182,6 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       games: new Map<string, Game>(),
       resultClocks: new Map<string, Clocks | null>(),
       handled: new Set<string>(readHandled()),
-      tickets: new Set<string>(),
-      /** Requests in flight; a failed request is deliberately not considered a ticket. */
-      ticketRequests: new Set<string>(),
       ratedRefreshed: new Set<string>(),
     };
 
@@ -571,6 +570,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       handlersRef,
       sendIntent,
       setRatingNotes,
+      setSeatNotice: (gameId, notice) => setSeatNotices((prev) => ((prev[gameId] ?? null) === notice ? prev : { ...prev, [gameId]: notice })),
       rememberHandled,
       warn: notice,
     });
@@ -776,6 +776,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     teaseNotice: tease,
     seatOpened,
     ratingNotes,
+    seatNotice: state?.game ? (seatNotices[state.game.id] ?? null) : null,
     clocksNow,
     graceSecondsLeft,
     dismissTease,

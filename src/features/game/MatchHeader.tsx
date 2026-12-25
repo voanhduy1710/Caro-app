@@ -48,6 +48,8 @@ export interface MatchHeaderProps {
   announcement: string;
   /** The score in words, for screen readers. */
   scoreLabel: string;
+  /** A line both eyes and screen readers should get, such as a game that may not be rated. */
+  notice?: string;
   /*
    * Orca style only (PR 5's match sidebar). GameControls fills these in by
    * cloning the header element; the Default header ignores them.
@@ -334,7 +336,20 @@ const Seat: React.FC<SeatProps> = ({
   );
 };
 
-const MatchHeaderDefault: React.FC<MatchHeaderProps> = ({ seats, score, announcement, scoreLabel }) => {
+export const HeaderNotice: React.FC<{ text: string; className?: string }> = ({ text, className = '' }) => (
+  <p role="status" className={`text-center text-xs font-medium leading-snug text-warning ${className}`}>
+    {text}
+  </p>
+);
+
+const MatchHeaderDefault: React.FC<MatchHeaderProps> = (props) => (
+  <>
+    <MatchHeaderSeats {...props} />
+    {props.notice && <HeaderNotice text={props.notice} className="px-2 pb-1.5 lg:px-4 lg:pb-4" />}
+  </>
+);
+
+const MatchHeaderSeats: React.FC<MatchHeaderProps> = ({ seats, score, announcement, scoreLabel }) => {
   const { theme } = useTheme();
   const colorOf = (piece: 'X' | 'O' | 'T') => pieceColor(theme, piece);
   const [first, second] = seats;

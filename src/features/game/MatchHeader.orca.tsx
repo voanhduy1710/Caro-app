@@ -216,6 +216,7 @@ export const MatchHeaderOrca: React.FC<MatchHeaderProps> = ({
   score,
   announcement,
   scoreLabel,
+  notice,
   playerTimers,
   myUser = null,
   opponent = null,
@@ -283,6 +284,8 @@ export const MatchHeaderOrca: React.FC<MatchHeaderProps> = ({
           );
         })}
       </div>
+
+      {notice && <p role="status" className="rounded-[6px] border border-line bg-surface-2/75 px-2.5 py-1.5 text-[11px] leading-snug text-warning">{notice}</p>}
 
       <p aria-live="polite" className="sr-only">
         {announcement}

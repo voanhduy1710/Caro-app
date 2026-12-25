@@ -140,6 +140,7 @@ export const renderGameControlsOrca = (c: GameControlsOrcaContext): React.ReactE
     const opponents = header ? header.seats.slice(1) : [];
     const compactTwo = opponents.length > 1;
     slot0 = (
+      <>
       <header className="flex h-11 shrink-0 items-center justify-between gap-1.5 border-b border-line bg-sidebar px-2">
         <IconButton size="md" onClick={onExitMatch} title={exitTitle} aria-label={exitLabel}>
           <ArrowLeft size={16} strokeWidth={1.75} aria-hidden="true" />
@@ -276,6 +277,12 @@ export const renderGameControlsOrca = (c: GameControlsOrcaContext): React.ReactE
           </p>
         )}
       </header>
+      {header?.notice && (
+        <p role="status" className="shrink-0 border-b border-line bg-sidebar px-2.5 py-1 text-center text-[11px] leading-snug text-warning">
+          {header.notice}
+        </p>
+      )}
+      </>
     );
   } else if (layout !== 'sheet') {
     const boardSize = boardSizeOf(boardNode);

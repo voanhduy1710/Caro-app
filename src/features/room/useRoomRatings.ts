@@ -1,6 +1,6 @@
 import type { MutableRefObject } from 'react';
 import { supabase } from '../../config/supabase';
-import { requestSeatTicket, resendPendingRatedResults, saveLocalMatchRecord, submitRatedResult } from '../history/historyService';
+import { postponeRatedResult, requestSeatTicket, resendPendingRatedResults, saveLocalMatchRecord, submitRatedResult } from '../history/historyService';
 import type { RatedSubmitOutcome } from '../history/historyService';
 import type { UserProfile } from '../auth/AuthContext';
 import { SEATS, seatOf } from './roomEngine';
@@ -8,6 +8,8 @@ import type { Clocks, Game, GameResult, RoomState } from './roomEngine';
 import type { Intent, IntentPayloads, RatingReportStatus, Seat } from './protocol';
 import { buildRatedBody, startGameNotes, verifyResult } from './ratingCheck';
 import { signed } from './roomRating';
+import { createSeatTickets, SEAT_RETRY_MS } from './seatTickets';
+import type { SeatNotice } from './seatTickets';
 import { t } from '../i18n/language';
 import { LOGIN_CHANGED_NOTE, loginDiffersFromSeat, seatedRatedUid } from './roomAccount';
 
@@ -17,8 +19,6 @@ interface RoomRatingState {
   games: Map<string, Game>;
   resultClocks: Map<string, Clocks | null>;
   handled: Set<string>;
-  tickets: Set<string>;
-  ticketRequests: Set<string>;
   ratedRefreshed: Set<string>;
   terminal: boolean;
 }
@@ -29,6 +29,8 @@ interface CreateRoomRatingsOptions {
   handlersRef: MutableRefObject<{ onRated?: () => void }>;
   sendIntent: (intent: Intent) => boolean;
   setRatingNotes: (update: (previous: Record<string, string>) => Record<string, string>) => void;
+  /** Says, while the game is on, that it may not be rated. Null takes it back. */
+  setSeatNotice: (gameId: string, notice: SeatNotice | null) => void;
   rememberHandled: (key: string) => void;
   /** Tells the player something now, outside any game's result (a toast). */
   warn?: (text: string) => void;
@@ -43,11 +45,22 @@ const UNRATED_NOTES: Record<string, string> = {
 const REFUSED_NOTES: Record<string, string> = {
   game_too_short: 'Not rated: the game was too short.',
   shape_mismatch: "Not rated: the two players' devices disagree about the game.",
-  seat_tickets_missing: 'Rating pending: waiting for both players to confirm their seats.',
   seat_taken: 'Not rated: someone else holds this seat for the game.',
   seat_mismatch: 'Not rated: the seats do not match this game.',
   no_game_id: 'Not rated.',
 };
+
+/** Fewer moves than this are never rated. The same number as MIN_RATED_MOVES in submit-match/rules.ts. */
+const MIN_RATED_MOVES = 9;
+/** submit-match wants this much time since the first ticket (20 s), with a little to spare for the clocks. */
+const TICKET_AGE_NEEDED_MS = 21_500;
+/** When the other player's ticket is missing, it is looked for again this often, this long apart. */
+const OTHER_SEAT_TRIES = 2;
+const OTHER_SEAT_WAIT_MS = 15_000;
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const missesATicket = (outcome: RatedSubmitOutcome) =>
+  outcome.status === 'refused' && (outcome.code === 'caller_would_gain' || outcome.code === 'seat_tickets_missing');
 
 /** The live session (not the React copy of it) still belongs to the seated account. */
 const ticketSessionMatches = async (uid: string): Promise<boolean> => {
@@ -59,10 +72,39 @@ const ticketSessionMatches = async (uid: string): Promise<boolean> => {
   }
 };
 
-export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, rememberHandled, warn }: CreateRoomRatingsOptions) => {
+export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, setSeatNotice, rememberHandled, warn }: CreateRoomRatingsOptions) => {
   const warnedLoginChange = new Set<string>();
   const setRatingNote = (gameId: string, text: string) =>
     setRatingNotes((previous) => (previous[gameId] === text ? previous : { ...previous, [gameId]: text }));
+
+  const tickets = createSeatTickets({
+    // Written under the browser's login, so that has to be the seated account
+    // at this very moment. Not an answer from the server: it may change back.
+    ask: async ({ gameId, seat, roomId, doubleDown }) => {
+      const uid = seatedUids.get(gameId);
+      if (uid && !(await ticketSessionMatches(uid))) {
+        warnLoginChanged(gameId);
+        return { status: 'failed', why: 'other_login' };
+      }
+      loginIsBack(gameId);
+      return requestSeatTicket(gameId, seat, roomId, doubleDown);
+    },
+    onNotice: setSeatNotice,
+    onSaved: () => void resendPendingRatedResults().then(() => handlersRef.current.onRated?.()),
+  });
+  /** The registered account this device plays each game as. */
+  const seatedUids = new Map<string, string>();
+  const otherLogin = new Set<string>();
+  const loginIsBack = (gameId: string) => {
+    if (otherLogin.delete(gameId)) setSeatNotice(gameId, null);
+  };
+  const warnLoginChanged = (gameId: string) => {
+    otherLogin.add(gameId);
+    setSeatNotice(gameId, 'login');
+    if (warnedLoginChange.has(gameId)) return;
+    warnedLoginChange.add(gameId);
+    warn?.(LOGIN_CHANGED_NOTE);
+  };
 
   const report = (gameId: string, status: RatingReportStatus, why?: string, deltas?: { X: number; O: number }) => {
     const payload: IntentPayloads['RATING_REPORT'] = { gameId, status };
@@ -82,7 +124,7 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     });
   };
 
-  const submitFor = async (result: GameResult, seat: Seat) => {
+  const submitFor = async (result: GameResult, seat: Seat, roomId: string) => {
     const player = result.players[seat];
     const rating = result.rating;
     if (rating.status === 'unrated') return;
@@ -110,14 +152,38 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
       if (isSubmitter) report(result.gameId, 'skipped', 'unverified');
       return;
     }
-    // The consent was written when the double down was accepted; repeating it
-    // here only closes the race with a game that ended moments later.
-    if (result.doubleDown && seat !== 'T' && state.mirror) await requestSeatTicket(result.gameId, seat, state.mirror.roomId, true);
+    // A last try for a ticket this device does not have yet, and for the
+    // consent to a double down accepted moments before the end.
+    if (seat !== 'T') {
+      const ticket = await tickets.settle({ gameId: result.gameId, seat, roomId, doubleDown: result.doubleDown === true });
+      if (ticket === 'refused') {
+        setRatingNote(result.gameId, t('room.rate.seatRefused'));
+        if (isSubmitter) report(result.gameId, 'skipped', 'seat_tickets_missing');
+        return;
+      }
+    }
     const body = buildRatedBody(result, game, state.resultClocks.get(result.gameId) ?? null);
     if (verdict === 'contradicted') body.dispute = true;
     let outcome: RatedSubmitOutcome = await submitRatedResult(body);
     for (let attempt = 1; outcome.status === 'network' && attempt < 3; attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+      await wait(2000 * attempt);
+      outcome = await submitRatedResult(body);
+    }
+    // A ticket that arrived late starts the server's clock late, and a real
+    // game then looks too short. Its time comes a few seconds later.
+    if (outcome.status === 'refused' && outcome.code === 'game_too_short' && seat !== 'T' && result.movesLength >= MIN_RATED_MOVES && (body.durationMs ?? TICKET_AGE_NEEDED_MS) >= 20_000) {
+      const left = TICKET_AGE_NEEDED_MS - (tickets.ageMs(result.gameId, seat) ?? TICKET_AGE_NEEDED_MS);
+      if (left > 0) {
+        setRatingNote(result.gameId, t('room.rate.waitingSeats'));
+        await postponeRatedResult(body, Date.now() + left);
+        await wait(left);
+        outcome = await submitRatedResult(body);
+      }
+    }
+    // The other device makes its own last try now, so the missing ticket may still come.
+    for (let attempt = 0; missesATicket(outcome) && attempt < OTHER_SEAT_TRIES; attempt += 1) {
+      setRatingNote(result.gameId, t('room.rate.waitingSeats'));
+      await wait(OTHER_SEAT_WAIT_MS);
       outcome = await submitRatedResult(body);
     }
     switch (outcome.status) {
@@ -135,8 +201,10 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
       case 'pending_claim': setRatingNote(result.gameId, 'Rating pending: recorded in 10 minutes unless disputed.'); if (isSubmitter) report(result.gameId, 'skipped', 'claim_pending'); return;
       case 'disputed': setRatingNote(result.gameId, 'Not rated: the result was disputed.'); if (isSubmitter) report(result.gameId, 'skipped', 'disputed'); return;
       case 'refused':
-        if (outcome.code !== 'caller_would_gain' && outcome.code !== 'already_recorded') setRatingNote(result.gameId, REFUSED_NOTES[outcome.code] ?? 'Not rated.');
-        if (outcome.code === 'caller_would_gain' && !isSubmitter) setRatingNote(result.gameId, 'Rating pending: confirming both players were seated…');
+        if (missesATicket(outcome)) {
+          const mineHeld = seat !== 'T' && tickets.ageMs(result.gameId, seat) !== null;
+          setRatingNote(result.gameId, t(mineHeld ? 'room.rate.otherSeatMissing' : 'room.rate.mySeatMissing'));
+        } else if (outcome.code !== 'already_recorded') setRatingNote(result.gameId, REFUSED_NOTES[outcome.code] ?? 'Not rated.');
         if (isSubmitter) report(result.gameId, 'skipped', outcome.code); return;
       case 'failed': setRatingNote(result.gameId, 'The rating could not be saved.'); if (isSubmitter) report(result.gameId, 'failed', outcome.why); return;
       case 'network': setRatingNote(result.gameId, 'No connection. The rating will be sent when you are back online.'); if (isSubmitter) report(result.gameId, 'unknown', 'network'); return;
@@ -160,10 +228,11 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
       state.handled.add(key);
       rememberHandled(key);
       writeLocalHistory(result);
-      void submitFor(result, seat);
+      void submitFor(result, seat, room.roomId);
     }
   };
 
+  let ticketTimer: number | null = null;
   const requestTickets = () => {
     const room = state.mirror;
     const memberId = state.memberId;
@@ -175,35 +244,24 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     const member = room.members.find((candidate) => candidate.id === memberId);
     if (!seat || !member?.profile.rated || seat === 'T') return;
     startGameNotes(game.id, memberId, game.moves.length);
+    seatedUids.set(game.id, member.profile.uid);
     // A ticket is written under the browser's login. If that is no longer the
     // account seated here, it would be a ticket for the wrong player and the
     // game could never be rated, so none is requested and the player is told.
     if (loginDiffersFromSeat(seatedRatedUid(room, memberId), user)) {
-      if (!warnedLoginChange.has(game.id)) {
-        warnedLoginChange.add(game.id);
-        warn?.(LOGIN_CHANGED_NOTE);
-      }
+      warnLoginChanged(game.id);
       return;
     }
-    if (!user || user.isGuest) return;
-    const doubleDown = game.doubleDown?.accepted === true;
-    const key = `${game.id}:${seat}${doubleDown ? ':dd' : ''}`;
-    if (state.tickets.has(key) || state.ticketRequests.has(key)) return;
-    state.ticketRequests.add(key);
-    void ticketSessionMatches(member.profile.uid)
-      .then((ok) => {
-        if (ok) return requestSeatTicket(game.id, seat, room.roomId, doubleDown);
-        if (!warnedLoginChange.has(game.id)) {
-          warnedLoginChange.add(game.id);
-          warn?.(LOGIN_CHANGED_NOTE);
-        }
-        return false;
-      })
-      .then((saved) => saved ? (state.tickets.add(key), resendPendingRatedResults().then(() => handlersRef.current.onRated?.())) : undefined)
-      .finally(() => {
-        state.ticketRequests.delete(key);
-        if (!state.tickets.has(key) && state.mirror?.game?.id === game.id && !state.terminal) window.setTimeout(requestTickets, 5_000);
-      });
+    if (!user || user.isGuest || !supabase) return;
+    if (game.settings.playerMode === 'oneVsOneVsOne') return;
+    if (tickets.ageMs(game.id, seat) !== null) loginIsBack(game.id);
+    const again = tickets.want({ gameId: game.id, seat, roomId: room.roomId, doubleDown: game.doubleDown?.accepted === true });
+    if (again && ticketTimer === null) {
+      ticketTimer = window.setTimeout(() => {
+        ticketTimer = null;
+        if (!state.terminal) requestTickets();
+      }, SEAT_RETRY_MS);
+    }
   };
 
   return { processResults, requestTickets };

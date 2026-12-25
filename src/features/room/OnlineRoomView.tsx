@@ -28,9 +28,18 @@ import { DOUBLE_DOWN_ANSWER_MOVES, DOUBLE_DOWN_BONUS, MAX_MEMBERS, SEATS, active
 import type { Member } from './roomEngine';
 import type { ChatMessage } from '../webrtc/types';
 import { describeRating } from './roomRating';
+import { isRatedGame } from './roomAccount';
+import type { SeatNotice } from './seatTickets';
+import type { StringKey } from '../i18n/strings';
 import { LEFT_HOW, resultReason } from './roomCopy';
 import { memberProfile } from './OnlineRoomTypes';
 import type { ConfirmSpec, OnlineRoomProps } from './OnlineRoomTypes';
+
+const SEAT_NOTICES: Record<SeatNotice, StringKey> = {
+  waiting: 'room.rate.seatWaiting',
+  refused: 'room.rate.seatRefusedNow',
+  login: 'room.rate.otherLoginNow',
+};
 
 const formatReconnectTime = (seconds: number | null | undefined) => {
   if (seconds === null || seconds === undefined) return '';
@@ -755,6 +764,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
             seats={order.map(seatView)}
             score={order.map(scoreOf)}
             announcement={announcement}
+            notice={mySeat && room.seatNotice && phase !== 'ended' && isRatedGame(s) ? t(SEAT_NOTICES[room.seatNotice]) : undefined}
             scoreLabel={t('room.scoreLabel', { scores: order.map((seat) => `${seatView(seat).name} ${scoreOf(seat)}`).join(', ') })}
           />
         }

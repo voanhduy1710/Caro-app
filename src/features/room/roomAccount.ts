@@ -1,5 +1,5 @@
 import type { UserProfile } from '../auth/AuthContext';
-import { GAME_PHASES } from './roomEngine';
+import { GAME_PHASES, occupant } from './roomEngine';
 import type { RoomState } from './roomEngine';
 
 /**
@@ -38,6 +38,11 @@ export const shouldReannounce = (room: RoomState | null, memberId: string | null
   const profile = room.members.find((member) => member.id === memberId)?.profile;
   return !!profile && profile.uid !== user.uid;
 };
+
+/** The game on the board will be rated: a ranked game of two registered players. Needs both seats filled. */
+export const isRatedGame = (room: RoomState): boolean =>
+  room.mode === 'ranked' && room.game !== null && room.game.settings.playerMode !== 'oneVsOneVsOne' &&
+  occupant(room, 'X')?.profile.rated === true && occupant(room, 'O')?.profile.rated === true;
 
 export const LOGIN_CHANGED_NOTE =
   'Not rated: this browser is signed in as a different account than the one seated in this room. Leave and rejoin the room to play as the new account.';
