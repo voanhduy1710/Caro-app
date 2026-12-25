@@ -130,6 +130,7 @@ const openTab = async (user: RoomUser = me) => {
     run: () => {
       root.dirty = false; root.index = 0; root.effects = [];
       react.at.root = root;
+      // oxlint-disable-next-line react-hooks/rules-of-hooks -- the stand-in for React above renders it
       api = useRoom(who, { onNotice: (text) => notices.push(text) });
       react.at.root = null;
       for (const effect of root.effects) effect();

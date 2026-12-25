@@ -807,9 +807,10 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
   }, [core, state, user]);
 
   // The login changed under a member already in the room: announce the new one.
+  const ratingKnown = user?.elo !== undefined;
   useEffect(() => {
     core.refreshIdentity();
-  }, [core, state?.phase, user?.uid, user?.elo === undefined]);
+  }, [core, state?.phase, user?.uid, ratingKnown]);
 
   // A few frames a second while anything on screen counts down.
   const needsFrames =
