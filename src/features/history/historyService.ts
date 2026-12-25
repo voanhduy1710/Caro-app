@@ -3,6 +3,9 @@ import type { MatchRecord } from './types';
 import { SAFE_UID, isGuestUid } from '../../shared/constants';
 import { LOCAL_HISTORY_KEY, fetchPracticeHistory, syncPracticeHistory } from './practiceSync';
 
+/** How many games this device keeps, and how many of the newest online games are asked for. */
+export const HISTORY_LENGTH = 50;
+
 /**
  * Keeps a finished match in this device's history. It never touches ratings:
  * a rated result goes through submitRatedResult, where the submit-match edge
@@ -21,7 +24,7 @@ export const saveLocalMatchRecord = (record: Omit<MatchRecord, 'id' | 'timestamp
     const existing = localStorage.getItem(LOCAL_HISTORY_KEY);
     const historyList: MatchRecord[] = existing ? JSON.parse(existing) : [];
     historyList.unshift(fullRecord);
-    localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(historyList.slice(0, 50)));
+    localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(historyList.slice(0, HISTORY_LENGTH)));
   } catch (e) {
     console.warn('Failed to save match history to localStorage:', e);
   }
@@ -45,6 +48,25 @@ const readLocalHistory = (userUid: string): MatchRecord[] => {
   }
 };
 
+/**
+ * The records only this device has. An online game the server did not list is
+ * unconfirmed, but only if the server would have listed it: when it sent a full
+ * page, a game older than the last one on it may well be on record further
+ * back, so it is left out rather than called unconfirmed.
+ */
+export const onlyOnThisDevice = (local: MatchRecord[], online: MatchRecord[], practice: MatchRecord[]): MatchRecord[] => {
+  const onServer = new Set(online.map((r) => r.gameId).filter(Boolean));
+  const practiceOnServer = new Set(practice.map((r) => r.id));
+  const listedSince = online.length >= HISTORY_LENGTH ? Math.min(...online.map((r) => r.timestamp)) : -Infinity;
+  return local
+    .filter((m) =>
+      m.mode === 'ai'
+        ? !practiceOnServer.has(m.id)
+        : m.gameId !== undefined && !onServer.has(m.gameId) && m.timestamp >= listedSince)
+    // A local online record always carries delta 0; that is not a result.
+    .map((m) => (m.mode === 'ai' ? m : { ...m, ratingState: 'unconfirmed' as const }));
+};
+
 export const fetchUserMatchHistory = async (userUid: string): Promise<MatchRecord[]> => {
   const local = readLocalHistory(userUid);
 
@@ -58,7 +80,7 @@ export const fetchUserMatchHistory = async (userUid: string): Promise<MatchRecor
           .select('*')
           .or(`player1_uid.eq.${userUid},player2_uid.eq.${userUid}`)
           .order('timestamp', { ascending: false })
-          .limit(20),
+          .limit(HISTORY_LENGTH),
         fetchPracticeHistory(userUid),
       ]);
 
@@ -88,16 +110,7 @@ export const fetchUserMatchHistory = async (userUid: string): Promise<MatchRecor
         // not be recorded, only exist here, so both are merged in. A game the
         // server does have is shown once, from the server.
         const practice = remotePractice ?? [];
-        const onServer = new Set(records.map((r) => r.gameId).filter(Boolean));
-        const practiceOnServer = new Set(practice.map((r) => r.id));
-        const localOnly = local
-          .filter((m) =>
-            m.mode === 'ai'
-              ? !practiceOnServer.has(m.id)
-              : m.gameId !== undefined && !onServer.has(m.gameId))
-          // A local online record always carries delta 0; that is not a result.
-          .map((m) => (m.mode === 'ai' ? m : { ...m, ratingState: 'unconfirmed' as const }));
-        return [...records, ...practice, ...localOnly].sort((a, b) => b.timestamp - a.timestamp);
+        return [...records, ...practice, ...onlyOnThisDevice(local, records, practice)].sort((a, b) => b.timestamp - a.timestamp);
       }
     } catch (e) {
       console.warn('Supabase fetch match history exception, returning local history:', e);

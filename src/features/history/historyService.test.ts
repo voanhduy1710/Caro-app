@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { pendingBelongsTo, resendPendingRatedResults, submitRatedResult, worthKeeping } from './historyService';
+import { HISTORY_LENGTH, onlyOnThisDevice, pendingBelongsTo, resendPendingRatedResults, submitRatedResult, worthKeeping } from './historyService';
 import type { PendingRatedResult, RatedResultBody } from './historyService';
+import type { MatchRecord } from './types';
 
 const fake = vi.hoisted(() => {
   const store = new Map<string, string>();
@@ -88,5 +89,27 @@ describe('pending rated results', () => {
     fake.state.posted = [];
     await resendPendingRatedResults('user-b');
     expect(fake.state.posted).toEqual([]);
+  });
+});
+
+describe('games only this device knows', () => {
+  const game = (n: number, extra: Partial<MatchRecord> = {}) => ({ id: `r${n}`, gameId: `g${n}`, mode: 'pvp', timestamp: n * 1_000, ...extra }) as MatchRecord;
+  const page = (from: number, count: number) => Array.from({ length: count }, (_, i) => game(from + i));
+
+  it('calls a game unconfirmed when the server has the whole history and not this game', () => {
+    expect(onlyOnThisDevice([game(1), game(3)], page(3, 5), [])).toMatchObject([{ gameId: 'g1', ratingState: 'unconfirmed' }]);
+  });
+
+  it('says nothing about a game older than a full page', () => {
+    const online = page(10, HISTORY_LENGTH);
+    expect(onlyOnThisDevice([game(1), game(9)], online, [])).toEqual([]);
+    // Newer than the oldest listed game: the server would have shown it.
+    expect(onlyOnThisDevice([game(20, { gameId: 'missing' })], online, [])).toMatchObject([{ gameId: 'missing', ratingState: 'unconfirmed' }]);
+  });
+
+  it('keeps practice games until they are uploaded', () => {
+    const practice = game(1, { id: 'p1', mode: 'ai', gameId: undefined });
+    expect(onlyOnThisDevice([practice], page(10, HISTORY_LENGTH), [])).toEqual([practice]);
+    expect(onlyOnThisDevice([practice], [], [practice])).toEqual([]);
   });
 });
