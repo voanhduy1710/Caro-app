@@ -216,6 +216,9 @@ export interface Game {
   doubleDown?: DoubleDown;
 }
 
+/** Phases in which a game is on the board; the seat identity must not move then. */
+export const GAME_PHASES: ReadonlyArray<Phase> = ['opening', 'countdown', 'playing', 'paused'];
+
 export type RoomMode = 'casual' | 'ranked' | 'chat';
 
 export interface RoomState {

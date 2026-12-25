@@ -33,10 +33,12 @@ import {
   cryptoEnv,
   DOUBLE_DOWN_ANSWER_MOVES,
   DOUBLE_DOWN_BONUS,
+  GAME_PHASES,
   GRACE_MS,
   liveClocks,
   pieceAt,
   PING_INTERVAL_MS,
+  refreshHostProfile,
   seatOf,
   snapshot,
 } from './roomEngine';
@@ -45,7 +47,7 @@ import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
 import { createRoomActions } from './useRoomActions';
 import { createRoomHost } from './useRoomHost';
 import { createRoomLifecycle } from './useRoomLifecycle';
-import { GAME_PHASES, shouldReannounce } from './roomAccount';
+import { shouldReannounce } from './roomAccount';
 import { createRoomRatings } from './useRoomRatings';
 import { useRoomTiming } from './useRoomTiming';
 import {
@@ -604,14 +606,19 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     };
 
     /**
-     * The browser's login changed after this member joined (another tab signed
-     * in as someone else, the session expired). Between games, say HELLO again
+     * The browser's login changed after this player joined (another tab signed
+     * in as someone else, the session expired). Between games, the host updates
+     * its own entry in the room it runs, and a member says HELLO again
      * with the resume token so the room, the seat tickets and the submitted
      * result all name the same account. During a game the seat's identity must
      * not move; requestTickets warns instead.
      */
     const refreshIdentity = () => {
       const current = userRef.current;
+      if (r.role === 'host' && r.engine) {
+        if (shouldReannounce(r.engine.room, r.memberId, current)) hostApply(refreshHostProfile(r.engine, profileClaim(current), Date.now()), null);
+        return;
+      }
       if (r.role !== 'member' || r.terminal || !r.welcomed || !r.hostConn?.open) return;
       if (!shouldReannounce(r.mirror, r.memberId, current)) {
         // Identity agrees (or a game is on): forget the earlier attempt.

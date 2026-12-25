@@ -2,7 +2,7 @@ import { checkWin } from '../../shared/utils/gomokuLogic';
 import { forcedFourMoves } from '../../shared/utils/forcedFour';
 import { cutToCodePoints, isAllowedSettings, MAX_NAME_CODE_POINTS, sanitizeProfile } from './protocol';
 import type { IntentPayloads, RatingReportStatus, RoomChatMessage, Seat } from './protocol';
-import { BUZZ_INTERVAL_MS, CHAT_BACKLOG_SIZE, CHAT_IMAGE_MAX, CHAT_REACT_INTERVAL_MS, CHAT_QUOTE_MAX, CHAT_QUOTES_SIZE, CHAT_MIN_INTERVAL_MS, CHAT_TEXT_MAX, DOUBLE_DOWN_ANSWER_MOVES, INSTANT_UNDO_MS, MAX_MEMBERS, OFFER_TTL_MS, RATING_DELTA_MAX, REFUND_AFTER_LAST_SEEN_MS, ROOM_IMAGE_INTERVAL_MS, STALE_MOVER_MS, TEASE_PAIR_COOLDOWN_MS, TEASE_SENDER_COOLDOWN_MS } from './roomEngineTypes';
+import { BUZZ_INTERVAL_MS, CHAT_BACKLOG_SIZE, GAME_PHASES, CHAT_IMAGE_MAX, CHAT_REACT_INTERVAL_MS, CHAT_QUOTE_MAX, CHAT_QUOTES_SIZE, CHAT_MIN_INTERVAL_MS, CHAT_TEXT_MAX, DOUBLE_DOWN_ANSWER_MOVES, INSTANT_UNDO_MS, MAX_MEMBERS, OFFER_TTL_MS, RATING_DELTA_MAX, REFUND_AFTER_LAST_SEEN_MS, ROOM_IMAGE_INTERVAL_MS, STALE_MOVER_MS, TEASE_PAIR_COOLDOWN_MS, TEASE_SENDER_COOLDOWN_MS } from './roomEngineTypes';
 import { withReaction } from '../game/reactionKeys';
 import type { EngineEnv, EngineState, Member } from './roomEngineTypes';
 import type { ChatQuote } from '../webrtc/types';
@@ -72,6 +72,21 @@ const evictAbsentee = (d: EngineState, seat: Seat, now: number): void => {
 export const refundedBankAt = (d: EngineState, seen: number, now: number): number =>
   Math.max(d.host.runningSince ?? now, Math.min(now, seen + REFUND_AFTER_LAST_SEEN_MS));
 
+/**
+ * Gives a member the profile their browser now has. Who they are must not move
+ * while they sit in a game: signing out and reloading would take a lost game
+ * off the record, and signing in would rate one that began unrated. Nor may one
+ * account end up in both seats. Then only the old identity stays; the browser
+ * announces itself again once the game is over (see refreshIdentity).
+ */
+export const takeOverProfile = (d: EngineState, member: Member, profile: Member['profile']): void => {
+  const seat = seatOf(d, member.id);
+  if (profile.uid !== member.profile.uid && seat && (GAME_PHASES.includes(d.room.phase) || sameAccountInOtherSeat(d, seat, profile.uid))) return;
+  // The new name still may not pass for anyone else's.
+  const others = d.room.members.filter((other) => other.id !== member.id).map((other) => other.profile.name);
+  member.profile = { ...profile, name: dedupeName(profile.name, others) };
+};
+
 // ---------------------------------------------------------------------------
 // Intent handlers
 // ---------------------------------------------------------------------------
@@ -91,10 +106,8 @@ export const handleHello = (d: EngineState, p: IntentPayloads['HELLO'], from: st
   const restoreMember = (member: Member, token: string): void => {
     const supersede = host.tabIds[member.id] !== p.tabId;
     // Refresh display-only account data too, so reconnecting after changing a
-    // profile does not leave the room showing the old name or avatar. The new
-    // name still may not pass for anyone else's.
-    const others = room.members.filter((other) => other.id !== member.id).map((other) => other.profile.name);
-    member.profile = { ...profile, name: dedupeName(profile.name, others) };
+    // profile does not leave the room showing the old name or avatar.
+    takeOverProfile(d, member, profile);
     member.connected = true;
     member.graceMsLeft = null;
     delete host.graceEndsAt[member.id];

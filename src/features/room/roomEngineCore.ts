@@ -5,7 +5,7 @@ import { GRACE_MS, LOST_AFTER_MS, MALFORMED_KICK_COUNT, MALFORMED_WINDOW_MS, STA
 import type { EngineEnv, EngineResult, EngineState, RoomMode, RoomState } from './roomEngineTypes';
 import { bothSeatedAndConnected, findMember, liveClocksAt, nextSeat, occupant, otherSeat, seatOf } from './roomEngineHelpers';
 import { abandonOpening, abortCountdown, bankClocks, cloneState, endGame, expiredClock, finalize, newCtx, pause, reject, removeMember, sendEvent, vacateSeat } from './roomEngineLifecycle';
-import { handleBoardPingClear, handleBoardPing, handleBuzz, handleChat, handleChatSeen, handleChatReact, handleClaimDisconnectWin, handleClearSeat, handleCoinCall, handleDiscard, handleDoubleDownAnswer, handleDoubleDownOffer, handleFirstMoveChoice, handleHello, handleKickMember, handleLeaveRoom, handleMove, handleRatingReport, handleRematchAnswer, handleRematchOffer, handleResign, handleTakeSeat, handleTease, handleUndoAnswer, handleUndoRequest, handleUpdateSettings, refundedBankAt } from './roomEngineHandlers';
+import { handleBoardPingClear, handleBoardPing, handleBuzz, handleChat, handleChatSeen, handleChatReact, handleClaimDisconnectWin, handleClearSeat, handleCoinCall, handleDiscard, handleDoubleDownAnswer, handleDoubleDownOffer, handleFirstMoveChoice, handleHello, handleKickMember, handleLeaveRoom, handleMove, handleRatingReport, handleRematchAnswer, handleRematchOffer, handleResign, handleTakeSeat, handleTease, handleUndoAnswer, handleUndoRequest, handleUpdateSettings, refundedBankAt, takeOverProfile } from './roomEngineHandlers';
 export * from './roomEngineTypes';
 export * from './roomEngineHelpers';
 
@@ -234,6 +234,15 @@ export const applyIntent = (state: EngineState, intent: Intent, fromMemberId: st
     case 'LEAVE_ROOM': handleLeaveRoom(d, m, ctx); break;
   }
   return finalize(state, d, ctx);
+};
+
+/** The host's browser signed in or out. The host has no connection to say HELLO on, so the room is told here. */
+export const refreshHostProfile = (state: EngineState, claimed: unknown, now: number, env: EngineEnv = cryptoEnv): EngineResult => {
+  const d = cloneState(state);
+  const profile = sanitizeProfile(claimed);
+  const host = findMember(d, d.host.hostMemberId);
+  if (profile && host) takeOverProfile(d, host, profile);
+  return finalize(state, d, newCtx(now, env));
 };
 
 export const onConnectionLost = (state: EngineState, memberId: string, now: number, env: EngineEnv = cryptoEnv): EngineResult => {

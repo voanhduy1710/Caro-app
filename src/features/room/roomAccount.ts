@@ -1,4 +1,5 @@
 import type { UserProfile } from '../auth/AuthContext';
+import { GAME_PHASES } from './roomEngine';
 import type { RoomState } from './roomEngine';
 
 /**
@@ -8,9 +9,6 @@ import type { RoomState } from './roomEngine';
  * tickets and result submissions use the browser's current login, so when it no
  * longer matches the seated player the game cannot be rated for either name.
  */
-
-/** Phases in which a game is on the board; the seat identity must not move then. */
-export const GAME_PHASES: ReadonlyArray<RoomState['phase']> = ['opening', 'countdown', 'playing', 'paused'];
 
 /** The uid this member was announced with, when they hold a rated (registered) identity. */
 export const seatedRatedUid = (room: RoomState | null, memberId: string | null): string | null => {
