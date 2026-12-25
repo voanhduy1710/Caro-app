@@ -10,7 +10,12 @@ export interface UserProfile {
   draws: number;
   streak: number;
   isGuest?: boolean;
+  /** `elo` is only a stand-in: the player came into the room before their own rating was known. */
+  ratingUnknown?: boolean;
 }
+
+/** Who the login says is here, while their profile cannot be loaded: no rating, because none is known. */
+export type SignedInAs = Pick<UserProfile, 'uid' | 'displayName' | 'photoURL'> & { isGuest: false };
 
 export type CreateAccountResult =
   | { ok: false }
@@ -21,6 +26,8 @@ export type ProfileSaveResult = 'saved' | 'signed-out' | 'refused';
 export interface AuthContextType {
   user: UserProfile | null;
   loading: boolean;
+  /** Set while a signed-in player's profile has been loading for long, so a running game need not wait for it. */
+  signedInAs: SignedInAs | null;
   signInWithGoogle: () => Promise<void>;
   signOut: () => Promise<void>;
   loginAsGuest: (customName?: string) => void;

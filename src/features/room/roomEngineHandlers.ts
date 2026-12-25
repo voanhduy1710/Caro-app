@@ -82,6 +82,8 @@ export const refundedBankAt = (d: EngineState, seen: number, now: number): numbe
 export const takeOverProfile = (d: EngineState, member: Member, profile: Member['profile']): void => {
   const seat = seatOf(d, member.id);
   if (profile.uid !== member.profile.uid && seat && (GAME_PHASES.includes(d.room.phase) || sameAccountInOtherSeat(d, seat, profile.uid))) return;
+  // Back while their own profile could not be loaded: what the room knows is better.
+  if (profile.uid === member.profile.uid && profile.elo === undefined && member.profile.elo !== undefined) return;
   // The new name still may not pass for anyone else's.
   const others = d.room.members.filter((other) => other.id !== member.id).map((other) => other.profile.name);
   member.profile = { ...profile, name: dedupeName(profile.name, others) };

@@ -69,7 +69,7 @@ import type { SessionTabItem, WorkspaceSurface } from './shell/types';
  */
 export const App: React.FC = () => {
   const t = useT();
-  const { user, loading: authLoading, openProfileModal, refreshUserProfile, signInWithCredentials, createAccount } = useAuth();
+  const { user, loading: authLoading, signedInAs, openProfileModal, refreshUserProfile, signInWithCredentials, createAccount } = useAuth();
 
   // A rated result that could not be sent, because the tab closed mid-request
   // or the network dropped, is kept on this device and sent again once the
@@ -103,7 +103,7 @@ export const App: React.FC = () => {
   }, []);
 
   // Online play: one room at a time, hosted by this tab or joined from another.
-  const room = useRoom(user, {
+  const room = useRoom(user ?? signedInAs, {
     onNotice: showNotice,
     onMoveApplied: playMoveSound,
     onBuzzed: playBuzzSound,
@@ -226,11 +226,14 @@ export const App: React.FC = () => {
   }, [room.closedReason, rejoinCode]);
 
   // Rejoin the room in the URL once the profile is known. Joining while `user`
-  // was still null announced the player as a nameless guest. The ref keeps it
-  // to a single run despite StrictMode.
+  // was still null announced the player as a nameless guest. When the profile
+  // cannot be loaded the login is enough for a room: a running game does not
+  // wait. The ref keeps it to a single run despite StrictMode.
   const resumedRef = useRef(false);
   useEffect(() => {
-    if (resumedRef.current || authLoading) return;
+    if (resumedRef.current || (authLoading && !signedInAs)) return;
+    // Only a room has somebody waiting; the bot can wait for the profile.
+    if (authLoading && !new URLSearchParams(window.location.search).has('room')) return;
     resumedRef.current = true;
     // /bot is the bot page: opening it goes straight into a game against the bot.
     if (shouldAutoStartBot(window.location.pathname, window.location.search)) {
@@ -239,7 +242,7 @@ export const App: React.FC = () => {
     }
     room.resumeFromUrl(roomSettings);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  }, [authLoading, signedInAs]);
 
   // The browser tests sign in, and make throwaway accounts, through this. It never ships.
   useEffect(() => {

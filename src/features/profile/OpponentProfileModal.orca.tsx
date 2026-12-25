@@ -70,17 +70,17 @@ export const OpponentProfileModalOrca: React.FC<OpponentProfileModalProps> = ({
                 <h3 className="truncate text-sm font-semibold text-ink">
                   {opponent.displayName}
                 </h3>
-                <RankBadge elo={elo} size={24} />
+                {!opponent.ratingUnknown && <RankBadge elo={elo} size={24} />}
                 <span
                   className={`rounded-[4px] border bg-surface px-1.5 font-mono text-[10px] font-medium ${rank.color}`}
                 >
-                  {rank.title}
+                  {opponent.ratingUnknown ? '…' : rank.title}
                 </span>
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-2 font-mono text-xs tabular-nums">
                 <span className="text-muted">@{usernameHandle}</span>
                 <span className="text-subtle">·</span>
-                <span className="font-semibold text-accent-text">{elo} ELO</span>
+                <span className="font-semibold text-accent-text">{opponent.ratingUnknown ? '…' : elo} ELO</span>
               </div>
             </div>
           </div>

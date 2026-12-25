@@ -2,7 +2,7 @@ import type { MutableRefObject } from 'react';
 import { supabase } from '../../config/supabase';
 import { postponeRatedResult, requestSeatTicket, resendPendingRatedResults, saveLocalMatchRecord, submitRatedResult } from '../history/historyService';
 import type { RatedSubmitOutcome } from '../history/historyService';
-import type { UserProfile } from '../auth/AuthContext';
+import type { RoomUser } from './roomAccount';
 import { SEATS, seatOf } from './roomEngine';
 import type { Clocks, Game, GameResult, RoomState } from './roomEngine';
 import type { Intent, IntentPayloads, RatingReportStatus, Seat } from './protocol';
@@ -26,7 +26,7 @@ interface RoomRatingState {
 
 interface CreateRoomRatingsOptions {
   state: RoomRatingState;
-  userRef: MutableRefObject<UserProfile | null>;
+  userRef: MutableRefObject<RoomUser | null>;
   handlersRef: MutableRefObject<{ onRated?: () => void }>;
   sendIntent: (intent: Intent) => boolean;
   setRatingNotes: (update: (previous: Record<string, string>) => Record<string, string>) => void;

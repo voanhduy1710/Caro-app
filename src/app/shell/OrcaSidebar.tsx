@@ -113,7 +113,8 @@ export const OrcaSidebar: React.FC<OrcaSidebarProps> = ({
                   </>
                 ) : (
                   <span>
-                    {user?.elo ?? 1200} ELO · {user?.wins ?? 0}W–{user?.losses ?? 0}L
+                    {/* No player yet (still loading) is not a player with 1200 points. */}
+                    {user ? `${user.elo} ELO · ${user.wins}W–${user.losses}L` : '…'}
                   </span>
                 )}
               </div>

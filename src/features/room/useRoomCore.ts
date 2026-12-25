@@ -14,7 +14,7 @@
 import { isReactionKey, withReaction } from '../game/reactionKeys';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Peer from 'peerjs';
-import type { UserProfile } from '../auth/AuthContext';
+import type { RoomUser } from './roomAccount';
 import type { ChatMessage } from '../webrtc/types';
 import type { DataConnection } from 'peerjs';
 import { PROTOCOL_VERSION, TEASE_PHRASE, isRecord } from './protocol';
@@ -114,7 +114,7 @@ const JOIN_NOT_FOUND_GRACE_MS = 15_000;
 // The hook
 // ---------------------------------------------------------------------------
 
-export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) => {
+export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
   const [status, setStatus] = useState<RoomStatus>('idle');
   const [roomId, setRoomId] = useState<string | null>(null);
   const [isHost, setIsHost] = useState(false);
@@ -707,7 +707,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
 
     /**
      * The browser's login changed after this player joined (another tab signed
-     * in as someone else, the session expired). Between games, the host updates
+     * in as someone else, the session expired), or their profile arrived late. Between games, the host updates
      * its own entry in the room it runs, and a member says HELLO again
      * with the resume token so the room, the seat tickets and the submitted
      * result all name the same account. During a game the seat's identity must
@@ -773,7 +773,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
   // The login changed under a member already in the room: announce the new one.
   useEffect(() => {
     core.refreshIdentity();
-  }, [core, state?.phase, user?.uid]);
+  }, [core, state?.phase, user?.uid, user?.elo === undefined]);
 
   // A few frames a second while anything on screen counts down.
   const needsFrames =

@@ -46,3 +46,16 @@ export const loadUntilDone = async <T>(
   }
   return null;
 };
+
+/** Long enough for a slow read and a few more tries; a player on their way back into a game waits no longer. */
+export const SLOW_PROFILE_MS = 10_000;
+
+/** `load`, with `onSlow` called once if it is still running, or still failing, after SLOW_PROFILE_MS. */
+export const sayWhenSlow = async <T>(load: Promise<T>, onSlow: () => void): Promise<T> => {
+  const timer = setTimeout(onSlow, SLOW_PROFILE_MS);
+  try {
+    return await load;
+  } finally {
+    clearTimeout(timer);
+  }
+};

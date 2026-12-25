@@ -72,9 +72,9 @@ const OpponentProfileModalDefault: React.FC<OpponentProfileModalProps> = ({
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2">
               <h3 className="text-lg font-semibold text-ink truncate">{opponent.displayName}</h3>
-              <RankBadge elo={opponent.elo || DEFAULT_ELO} size={32} />
+              {!opponent.ratingUnknown && <RankBadge elo={opponent.elo || DEFAULT_ELO} size={32} />}
               <span className={`text-[10px] font-mono font-medium px-2 py-0.5 rounded-sm border bg-surface ${rank.color}`}>
-                {rank.title}
+                {opponent.ratingUnknown ? '…' : rank.title}
               </span>
             </div>
             <div className="flex items-center gap-2 mt-0.5">
@@ -82,7 +82,7 @@ const OpponentProfileModalDefault: React.FC<OpponentProfileModalProps> = ({
                 @{usernameHandle}
               </span>
               <span className="text-xs font-mono font-medium text-accent-text">
-                · {opponent.elo || DEFAULT_ELO} ELO
+                · {opponent.ratingUnknown ? '…' : opponent.elo || DEFAULT_ELO} ELO
               </span>
             </div>
           </div>

@@ -1,7 +1,7 @@
 import Peer from 'peerjs';
 import type { DataConnection } from 'peerjs';
 import { roomDiscoveryManager } from '../webrtc/roomDiscoveryService';
-import type { UserProfile } from '../auth/AuthContext';
+import type { RoomUser } from './roomAccount';
 import type { RoomSettings } from '../settings/types';
 import { createRoom as createEngineRoom, restore } from './roomEngine';
 import type { EngineState, HostSnapshot, RoomState } from './roomEngine';
@@ -20,7 +20,7 @@ interface RoomLifecycleState {
 }
 
 interface Options {
-  state: RoomLifecycleState; userRef: { current: UserProfile | null }; sessionKey: string; snapshotKey: string;
+  state: RoomLifecycleState; userRef: { current: RoomUser | null }; sessionKey: string; snapshotKey: string;
   peerPrefix: string; idRetryMs: number; idRetryWindowMs: number; peerReconnectDelaysMs: readonly number[];
   /** How long a fresh join keeps knocking on a room that is not there yet, e.g. while its host reloads. */
   joinNotFoundGraceMs: number; joinRetryMs: number;

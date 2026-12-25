@@ -94,7 +94,7 @@ export const OnlineRoomLobbyOrca: React.FC<OnlineRoomLobbyProps> = ({
 
           {occupant && (
             <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-muted">
-              <span className="font-mono tabular-nums">{occupant.profile.elo ?? DEFAULT_ELO} ELO</span>
+              <span className="font-mono tabular-nums">{occupant.profile.elo ?? (occupant.profile.rated ? '…' : DEFAULT_ELO)} ELO</span>
               {grace !== null && (
                 <span className="font-mono font-medium tabular-nums text-warning">
                   {t('room.reconnecting', { time: formatReconnectDuration(grace) })}

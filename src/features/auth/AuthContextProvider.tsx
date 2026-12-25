@@ -1,8 +1,8 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../../config/supabase';
 import { getAvatarPublicUrl, getChampionIdForSeed } from '../avatar/avatarService';
-import { loadUntilDone } from './profileRetry';
-import { fetchOrCreateProfile } from './profileService';
+import { loadUntilDone, sayWhenSlow } from './profileRetry';
+import { fetchOrCreateProfile, signedInAsOf } from './profileService';
 import {
   DISPLAY_NAME_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -13,7 +13,7 @@ import {
   normalizeUsername,
 } from './authRules';
 
-import type { AuthContextType, CreateAccountResult, ProfileSaveResult, UserProfile } from './authTypes';
+import type { AuthContextType, CreateAccountResult, ProfileSaveResult, SignedInAs, UserProfile } from './authTypes';
 import { DEFAULT_ELO, GUEST_UID_PREFIX } from '../../shared/constants';
 export type { UserProfile } from './authTypes';
 
@@ -41,6 +41,7 @@ const guestNameFor = (uid: string): string => {
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [signedInAs, setSignedInAs] = useState<SignedInAs | null>(null);
   const [showAuthModal, setShowAuthModal] = useState<boolean>(false);
   const [showProfileModal, setShowProfileModal] = useState<boolean>(false);
   const [authModalTab, setAuthModalTab] = useState<'signin' | 'create'>('signin');
@@ -146,10 +147,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // a signed-in profile back after a sign-out that came later.
         const stale = () => disposed || run !== latest;
         if (stale()) return;
+        setSignedInAs((known) => (known?.uid === authUser?.id ? known : null));
         // Until the real profile is there, whoever is shown stays: a failed
         // read must never turn a player into a new one with 1200 points.
-        const next = authUser ? await loadUntilDone(() => fetchOrCreateProfile(authUser), stale) : getInitialGuest();
+        // Whom the login names is known meanwhile, and enough to go back into a game.
+        const next = authUser
+          ? await sayWhenSlow(loadUntilDone(() => fetchOrCreateProfile(authUser), stale), () => {
+              if (!stale()) setSignedInAs(signedInAsOf(authUser));
+            })
+          : getInitialGuest();
         if (stale() || !next) return;
+        setSignedInAs(null);
         setUser(next);
         setLoading(false);
       }, 0);
@@ -482,6 +490,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       value={{
         user,
         loading,
+        signedInAs,
         signInWithGoogle,
         signOut,
         loginAsGuest,

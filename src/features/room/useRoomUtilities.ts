@@ -1,5 +1,5 @@
 import type { DataConnection } from 'peerjs';
-import type { UserProfile } from '../auth/AuthContext';
+import type { RoomUser } from './roomAccount';
 import type { ChatMessage } from '../webrtc/types';
 import { PROTOCOL_VERSION, isRecord, parseRoomCode } from './protocol';
 import type { HostMessagePayloads, RejectReason } from './protocol';
@@ -163,7 +163,7 @@ export const writeHostBackup = (roomId: string, snap: HostSnapshot) =>
   writeJson(localStorage, HOST_BACKUP_KEY, { roomId, savedAt: Date.now(), snap } satisfies HostBackup);
 
 /** The backed-up room for this code, unless it is stale or belongs to another signed-in account. */
-export const readHostBackup = (roomId: string, user: UserProfile | null): HostSnapshot | null => {
+export const readHostBackup = (roomId: string, user: RoomUser | null): HostSnapshot | null => {
   const backup = readJson<HostBackup>(localStorage, HOST_BACKUP_KEY);
   if (!backup || backup.roomId !== roomId || Date.now() - backup.savedAt > HOST_BACKUP_TTL_MS) return null;
   const host = backup.snap?.state?.room?.members?.[0]?.profile;
@@ -275,7 +275,7 @@ export const isRoomState = (value: unknown): value is RoomState =>
   Array.isArray(value.results) &&
   isRecord(value.settings);
 
-export const profileClaim = (user: UserProfile | null) =>
+export const profileClaim = (user: RoomUser | null) =>
   user
     ? { uid: user.uid, name: user.displayName, avatar: user.photoURL || null, isGuest: user.isGuest === true, elo: user.elo, wins: user.wins, losses: user.losses, draws: user.draws, streak: user.streak }
     : { uid: `guest_${TAB_ID}`, name: 'Guest', avatar: null, isGuest: true };

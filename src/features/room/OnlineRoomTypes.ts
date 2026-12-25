@@ -43,4 +43,5 @@ export const memberProfile = (member: Member): UserProfile => ({
   draws: member.profile.draws ?? 0,
   streak: member.profile.streak ?? 0,
   isGuest: member.profile.guest,
+  ratingUnknown: member.profile.rated && member.profile.elo === undefined,
 });

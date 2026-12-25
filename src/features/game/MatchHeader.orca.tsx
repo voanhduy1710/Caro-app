@@ -237,7 +237,7 @@ export const MatchHeaderOrca: React.FC<MatchHeaderProps> = ({
       return { elo: myUser.isGuest ? null : myUser.elo, isGuest: Boolean(myUser.isGuest) };
     }
     if (opponent && ((role === 'player' && index === 1 && !isThree) || seat.name === opponent.displayName)) {
-      return { elo: opponent.isGuest ? null : opponent.elo, isGuest: Boolean(opponent.isGuest) };
+      return { elo: opponent.isGuest || opponent.ratingUnknown ? null : opponent.elo, isGuest: Boolean(opponent.isGuest) };
     }
     return { elo: null, isGuest: false };
   };

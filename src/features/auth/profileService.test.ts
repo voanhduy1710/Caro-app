@@ -15,8 +15,8 @@ vi.mock('../../config/supabase', () => ({
   },
 }));
 
-const { fetchOrCreateProfile } = await import('./profileService');
-const { loadUntilDone, retryDelayMs } = await import('./profileRetry');
+const { fetchOrCreateProfile, signedInAsOf } = await import('./profileService');
+const { loadUntilDone, retryDelayMs, sayWhenSlow, SLOW_PROFILE_MS } = await import('./profileRetry');
 
 const authUser = { id: 'uid-1', email: 'player@gomoku.app', user_metadata: { full_name: 'Player' } } as unknown as User;
 const row = { uid: 'uid-1', username: 'player', display_name: 'Player', photo_url: 'Ahri', elo: 1487, wins: 31, losses: 12, draws: 1, streak: 3 };
@@ -63,5 +63,37 @@ describe('loadUntilDone', () => {
     const load = vi.fn().mockRejectedValue(new Error('offline'));
     expect(await loadUntilDone(load, () => stopped, async () => { stopped = true; })).toBeNull();
     expect(load).toHaveBeenCalledOnce();
+  });
+});
+
+describe('sayWhenSlow', () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it('speaks up once after ten seconds, and still gives the profile when it comes', async () => {
+    const onSlow = vi.fn();
+    let arrive!: (value: string) => void;
+    const profile = sayWhenSlow(new Promise<string>((resolve) => { arrive = resolve; }), onSlow);
+    await vi.advanceTimersByTimeAsync(SLOW_PROFILE_MS - 1);
+    expect(onSlow).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onSlow).toHaveBeenCalledOnce();
+    arrive('profile');
+    expect(await profile).toBe('profile');
+  });
+
+  it('stays quiet when the profile comes in time', async () => {
+    const onSlow = vi.fn();
+    expect(await sayWhenSlow(Promise.resolve('profile'), onSlow)).toBe('profile');
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(onSlow).not.toHaveBeenCalled();
+  });
+});
+
+describe('signedInAsOf', () => {
+  it('names the player without making up a rating', () => {
+    const known = signedInAsOf(authUser);
+    expect(known).toMatchObject({ uid: 'uid-1', displayName: 'Player', isGuest: false });
+    expect(known).not.toHaveProperty('elo');
   });
 });

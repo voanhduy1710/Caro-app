@@ -50,5 +50,9 @@ describe('shouldReannounce', () => {
   it('does nothing when the identity already matches or there is no profile yet', () => {
     expect(shouldReannounce(room('waiting'), 'm1', user(U1))).toBe(false);
     expect(shouldReannounce(room('waiting'), 'm1', null)).toBe(false);
+  });  it('announces a rating that was not known at first, between games only', () => {
+    const rated = { ...user(U1), elo: 1487 };
+    expect(shouldReannounce(room('waiting'), 'm1', rated)).toBe(true);
+    expect(shouldReannounce(room('playing'), 'm1', rated)).toBe(false);
   });
 });

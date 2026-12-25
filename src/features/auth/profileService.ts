@@ -1,9 +1,19 @@
 import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { supabase } from '../../config/supabase';
 import { getChampionIdForSeed } from '../avatar/avatarService';
-import type { UserProfile } from './authTypes';
+import type { SignedInAs, UserProfile } from './authTypes';
 import { DEFAULT_ELO } from '../../shared/constants';
 import { toValidDisplayName } from './authRules';
+
+/** What the login alone tells about a player. */
+export const signedInAsOf = (authUser: SupabaseAuthUser): SignedInAs => ({
+  uid: authUser.id,
+  // A Google name can be longer than the database allows; it is cut to fit
+  // the same way the signup trigger cuts it.
+  displayName: toValidDisplayName(authUser.user_metadata?.full_name || authUser.email?.split('@')[0], 'Gomoku Master'),
+  photoURL: authUser.user_metadata?.avatar_url || getChampionIdForSeed(authUser.id),
+  isGuest: false,
+});
 
 /** Throws when the server cannot be asked; the caller tries again (profileRetry.ts). */
 export const fetchOrCreateProfile = async (authUser: SupabaseAuthUser): Promise<UserProfile> => {
@@ -42,19 +52,14 @@ export const fetchOrCreateProfile = async (authUser: SupabaseAuthUser): Promise<
   }
 
   const newProfile: UserProfile = {
-    uid: authUser.id,
+    ...signedInAsOf(authUser),
     username: authUser.user_metadata?.username,
-    // A Google name can be longer than the database allows; it is cut to fit
-    // the same way the signup trigger cuts it.
-    displayName: toValidDisplayName(authUser.user_metadata?.full_name || authUser.email?.split('@')[0], 'Gomoku Master'),
-    photoURL: authUser.user_metadata?.avatar_url || getChampionIdForSeed(authUser.id),
     email: authUser.email || '',
     elo: DEFAULT_ELO,
     wins: 0,
     losses: 0,
     draws: 0,
     streak: 0,
-    isGuest: false,
   };
 
   // Ratings are owned by the server; the client never sends them. A missing
