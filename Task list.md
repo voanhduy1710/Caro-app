@@ -16,6 +16,11 @@
 - ✅ 12. A failed profile read no longer shows a new player with 1200 points; it is asked again until it works (tests)
 - ✅ 13. History: a game older than the server's page is no longer called unconfirmed; 50 instead of 20 online games (tests)
 - ❌ 14. Not done: "I am here" sign to the server for a host whose browser is gone (second step of review problem 2)
+- ✅ 15. Second review: with 9 or more stones on a ranked board, nobody can kick, clear the seat or become a viewer while the other player is away; the win is claimed instead (tests drive the real room actions, simulation with refresh and lost connection)
+- ✅ 16. Second review: texts and both README files say what leaving means while the other player is away; after two minutes leaving claims the win (tests, simulation, screens at 320 px)
+- ⚠️ 17. Second review: a database error is no longer a final refusal of a seat ticket; seat-ticket answers 500 and the client asks again (tests). Not live: seat-ticket has to be deployed
+- ✅ 18. Second review: when the profile cannot be loaded, a refresh goes back into the room after 10 seconds with the login alone, without showing 1200 points (tests, simulation, tried in the browser against a dummy server)
+- ✅ 19. Second review: asked again unless the player was told that leaving is a loss; a second tab keeps the key to return to the seat; unused text removed (tests)
 
 ## 2026-12-23 — bigger message reactions
 - ✅ 1. Make the reaction in message bigger: emoji 14px box -> 22px tall (wide ones like Party were only 7px tall), pill and react button 20 -> 28px, count 10 -> 13px, thumb 11 -> 16px; short bubbles widen to fit the pill, so it is no longer cut off. Default and Orca style, light and dark, 320px and 1440px, match chat and chat room checked in a local browser with guests. tsc, build, vitest 423 passed (1 skipped), no new oxlint warnings. Committed on branch cntt-atino/bigger-message-reactions; not pushed, not deployed (waiting for the owner)

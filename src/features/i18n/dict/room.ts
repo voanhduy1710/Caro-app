@@ -71,7 +71,7 @@ export const room = defineStrings(
     'room.leave.hostAway': 'The host cannot be reached. If you leave now, your opponent can claim the win once the host is back.',
     'room.leave.claimFirst': 'The other player is away and keeps the seat. Claim the win after two minutes instead.',
     'room.leave.claimed': 'You claimed the win before leaving. It is rated in 10 minutes unless it is disputed.',
-    'room.leave.claimConfirm': 'Claim the win and leave',
+    'room.leave.claimConfirm': 'Claim and leave',
     'room.leave.confirm': 'Leave and lose',
     'room.leave.kickConfirm': 'Remove and lose',
     'room.leave.countsNow': 'The game has moved on: leaving now counts as a loss. Choose again if you still want to.',
