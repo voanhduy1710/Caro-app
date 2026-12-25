@@ -21,6 +21,10 @@
 - ⚠️ 17. Second review: a database error is no longer a final refusal of a seat ticket; seat-ticket answers 500 and the client asks again (tests). Not live: seat-ticket has to be deployed
 - ✅ 18. Second review: when the profile cannot be loaded, a refresh goes back into the room after 10 seconds with the login alone, without showing 1200 points (tests, simulation, tried in the browser against a dummy server)
 - ✅ 19. Second review: asked again unless the player was told that leaving is a loss; a second tab keeps the key to return to the seat; unused text removed (tests)
+- ✅ 20. Second review: a player's own internet is also checked during the count-in, and no win can be claimed, by button or by leaving, before a fresh check has answered (tests)
+- ❌ 21. Open: a friend returning on another device cannot take the seat back while the old copy holds it
+- ❌ 22. Open: a host who only watches can remove an away player from a ranked game
+- ❌ 23. Open: leaving after the other player has been away for two minutes always claims the win; there is no way to leave without claiming
 
 ## 2026-12-23 — bigger message reactions
 - ✅ 1. Make the reaction in message bigger: emoji 14px box -> 22px tall (wide ones like Party were only 7px tall), pill and react button 20 -> 28px, count 10 -> 13px, thumb 11 -> 16px; short bubbles widen to fit the pill, so it is no longer cut off. Default and Orca style, light and dark, 320px and 1440px, match chat and chat room checked in a local browser with guests. tsc, build, vitest 423 passed (1 skipped), no new oxlint warnings. Committed on branch cntt-atino/bigger-message-reactions; not pushed, not deployed (waiting for the owner)

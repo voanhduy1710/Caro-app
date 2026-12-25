@@ -48,6 +48,33 @@ describe('createConnectionWatch', () => {
     expect(held).toBe(10 * 60_000);
   });
 
+  it('vouches for this device only with a fresh answer', async () => {
+    const answers: Array<(online: boolean) => void> = [];
+    const watch = createConnectionWatch({ probe: () => new Promise((resolve) => answers.push(resolve)), onHold: () => {}, onChange: () => {} });
+    const answer = async (online: boolean) => { answers.shift()!(online); await new Promise((resolve) => setImmediate(resolve)); };
+    expect(watch.confirmed(0)).toBe(false);
+    watch.tick(true, 0);
+    expect(watch.confirmed(100)).toBe(false);
+    await answer(true);
+    expect(watch.confirmed(200)).toBe(true);
+    // The next question runs, and the last answer still stands.
+    watch.tick(true, 10_000);
+    expect(watch.confirmed(14_000)).toBe(true);
+    // The computer sleeps. An answer to the question from before says nothing about now.
+    const woke = 10 * 60_000;
+    expect(watch.confirmed(woke)).toBe(false);
+    await answer(true);
+    expect(watch.confirmed(woke)).toBe(false);
+    watch.tick(true, woke);
+    expect(watch.confirmed(woke)).toBe(false);
+    await answer(true);
+    expect(watch.confirmed(woke + 100)).toBe(true);
+    watch.tick(true, woke + 10_000); await answer(false);
+    expect(watch.confirmed(woke + 10_100)).toBe(false);
+    watch.tick(false, woke + 11_000);
+    expect(watch.confirmed(woke + 11_000)).toBe(false);
+  });
+
   it('starts over for the next wait and asks nothing in between', async () => {
     let asked = 0; let held = 0;
     const watch = createConnectionWatch({ probe: async () => { asked += 1; return true; }, onHold: (ms) => { held += ms; }, onChange: () => {} });

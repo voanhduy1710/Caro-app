@@ -46,7 +46,7 @@ import {
   seatOf,
   snapshot,
 } from './roomEngine';
-import { claimLostHost, endLocally } from './hostLossClaim';
+import { claimLostHost, claimOpen, endLocally } from './hostLossClaim';
 import { leavingNow } from './leavingRule';
 import type { Leaving } from './leavingRule';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
@@ -290,8 +290,7 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
     const memberLoop = () => {
       if (r.role !== 'member' || r.terminal) return;
       const now = Date.now();
-      const phase = r.mirror?.phase;
-      connection.tick(r.hostLostSince !== null && (phase === 'playing' || phase === 'paused') && r.mirror !== null && seatOf(r.mirror, r.memberId) !== null, now);
+      connection.tick(r.hostLostSince !== null && r.mirror !== null && claimOpen(r.mirror) && seatOf(r.mirror, r.memberId) !== null, now);
       // A data channel that never opens fires no event at all (typical behind
       // a VPN such as Cloudflare WARP, or a strict NAT with no reachable TURN
       // relay), so the first join needs its own deadline.
@@ -628,8 +627,13 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
       setChatMessages,
     });
 
+    /** A win is claimed only by a player just found to be online: by the connection check, or by hearing from the host. */
+    const claimReady = () =>
+      r.role === 'host' || r.hostLostSince !== null ? connection.confirmed(Date.now()) : Date.now() - r.lastHeard <= HOST_SILENT_MS;
+    const claimDisconnectWin = () => claimReady() && actions.claimDisconnectWin();
+
     const claimLostHostWin = () => {
-      if (r.role !== 'member' || r.terminal || !r.mirror || !r.memberId || r.hostLostSince === null) return false;
+      if (r.role !== 'member' || r.terminal || !r.mirror || !r.memberId || r.hostLostSince === null || !claimReady()) return false;
       const next = claimLostHost(r.mirror, r.memberId, r.hostLostSince + r.hostLostHeldMs, Date.now());
       if (!next) return false;
       lifecycle.stopAfterLocalClaim();
@@ -644,10 +648,11 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
     const leaving = (): Leaving => {
       if (r.terminal) return 'free';
       const sinceState = performance.now() - r.fullStateAt;
-      return leavingNow(r.mirror, r.memberId, {
+      const now = leavingNow(r.mirror, r.memberId, {
         hostLostMs: r.hostLostSince === null ? null : Date.now() - r.hostLostSince - r.hostLostHeldMs,
         graceMsLeft: (member) => (member.graceMsLeft === null ? null : member.graceMsLeft - sinceState),
       });
+      return now === 'claims' && !claimReady() ? 'away' : now;
     };
     /**
      * `told` says whether the player was shown that it is a loss before they
@@ -673,7 +678,7 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
       if (r.hostLostSince !== null) {
         if (!claimLostHostWin()) return;
       } else {
-        if (!actions.claimDisconnectWin()) return;
+        if (!claimDisconnectWin()) return;
         // The host answers after this page has left, so a member ends its own copy.
         if (r.role === 'member') setMirror(endLocally(room, seat, 'disconnected', Date.now()));
       }
@@ -767,10 +772,11 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
 
     return {
       r,
-      actions: { ...actions, becomeViewer, kickMember, clearSeat },
+      actions: { ...actions, becomeViewer, kickMember, clearSeat, claimDisconnectWin },
       refreshIdentity,
       claimLostHostWin,
       leaving,
+      claimReady,
        createRoom: lifecycle.createRoom,
        joinRoom: lifecycle.joinRoom,
        leaveRoom,
@@ -882,6 +888,8 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
     hostGraceSecondsLeft,
     hostClaimSecondsLeft,
     ownOffline,
+    /** False while it is not known whether this device is online; no win can be claimed then, however long the wait was. */
+    claimReady: core.claimReady(),
     leaving,
     leaveCounts: leaving === 'loses',
     hostNow,

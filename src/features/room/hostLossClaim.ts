@@ -26,14 +26,17 @@ export const endLocally = (room: RoomState, winner: Seat, reason: GameResult['re
   return local.room;
 };
 
+/** The phases in which a win can be claimed from a lost host, and in which the claimant's own connection has to be watched. */
+export const claimOpen = (room: RoomState): boolean =>
+  room.phase === 'playing' || room.phase === 'paused' || (room.phase === 'countdown' && room.countdown?.resuming === true);
+
 /** Ends the guest's local copy once the absent host has missed the same claim window as a guest. */
 export const claimLostHost = (room: RoomState, claimantId: string, lostAt: number, now: number): RoomState | null => {
   const game = room.game;
   const host = room.members.find((member) => member.isHost);
   const claimantSeat = seatOf(room, claimantId);
   if (!game || !host || !claimantSeat || claimantSeat === 'T' || claimantId === host.id) return null;
-  const resuming = room.phase === 'countdown' && room.countdown?.resuming === true;
-  if (room.phase !== 'playing' && room.phase !== 'paused' && !resuming) return null;
+  if (!claimOpen(room)) return null;
   if (game.settings.playerMode !== 'oneVsOne' || now - lostAt < CLAIM_DISCONNECT_WIN_MS) return null;
   if (room.seats[claimantSeat === 'X' ? 'O' : 'X'] !== host.id) return null;
   return endLocally(room, claimantSeat, 'disconnected', now);

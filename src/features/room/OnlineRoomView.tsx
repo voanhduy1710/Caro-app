@@ -605,9 +605,12 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       : t('room.claimDisconnect');
   // Orca (PR 5) draws the paused overlay's buttons small.
   const pausedBtn = isOrca ? ' btn-sm tabular-nums' : '';
+  /** A wait that is over still shows its last second until the own connection is known to work. */
+  const untilReady = (seconds: number | null) => (seconds === 0 && room.claimReady === false ? 1 : seconds);
   let paused: { title: string; body?: string; actions?: React.ReactNode } | null = null;
   if (room.status === 'host_lost' && underWay) {
     const host = members.find((member) => member.isHost);
+    const hostClaimSeconds = untilReady(room.hostClaimSecondsLeft);
     const canClaimWin = Boolean(game && game.settings.playerMode === 'oneVsOne' && mySeat && host && occupantOf(otherSeat(mySeat))?.id === host.id);
     paused = {
       title: sheetTheme ? 'Đang kết nối lại…' : t('room.paused.waitingHost'),
@@ -617,10 +620,10 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       actions: canClaimWin ? (
         <button
           onClick={room.claimLostHostWin}
-          disabled={room.hostClaimSecondsLeft === null || room.hostClaimSecondsLeft > 0}
+          disabled={hostClaimSeconds === null || hostClaimSeconds > 0}
           className={`btn btn-primary${pausedBtn}`}
         >
-          {claimLabel(room.hostClaimSecondsLeft)}
+          {claimLabel(hostClaimSeconds)}
         </button>
       ) : undefined,
     };
@@ -699,9 +702,9 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       }
     } else if (away) {
       const reconnectSeconds = room.graceSecondsLeft(away.id);
-      const claimWaitSeconds = reconnectSeconds === null
+      const claimWaitSeconds = untilReady(reconnectSeconds === null
         ? null
-        : Math.max(0, Math.ceil(claimWaitMs(reconnectSeconds * 1000) / 1000));
+        : Math.max(0, Math.ceil(claimWaitMs(reconnectSeconds * 1000) / 1000)));
       const canClaimWin =
         game.settings.playerMode === 'oneVsOne' &&
         mySeat !== null &&

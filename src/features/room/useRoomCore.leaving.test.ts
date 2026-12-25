@@ -457,6 +457,111 @@ describe('a member', () => {
   });
 });
 
+describe('a win is claimed only by a player who is online', () => {
+  const offline = () => vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
+  /** The checks from now on wait for `answer`. */
+  const slowCheck = () => {
+    const waiting: Array<() => void> = [];
+    vi.stubGlobal('fetch', vi.fn(() => new Promise((resolve) => waiting.push(() => resolve({ ok: true })))));
+    return async () => { for (const go of waiting.splice(0)) go(); await settle(300); };
+  };
+  /** The computer sleeps: the clock goes on, no timer runs. */
+  const sleep = (ms: number) => vi.setSystemTime(Date.now() + ms);
+
+  /** I dropped out and came back, and the host is lost while the game counts in again. */
+  const lostInCountIn = async () => {
+    const world = await visiting(9);
+    world.channel.close();
+    world.apply(onConnectionLost(world.host.state, world.mine, Date.now()));
+    await settle(5_000);
+    await world.connect();
+    expect(world.tab.api).toMatchObject({ status: 'connected', state: { phase: 'countdown', countdown: { resuming: true } } });
+    world.channel.close();
+    await settle(1);
+    expect(world.tab.api).toMatchObject({ status: 'host_lost', state: { phase: 'countdown' } });
+    return world;
+  };
+
+  it('is not given to a player who went offline during the count-in, by button or by leaving', async () => {
+    const { tab } = await lostInCountIn();
+    offline();
+    await settle(125_000);
+    expect(tab.api).toMatchObject({ ownOffline: true, claimReady: false, leaving: 'away' });
+    expect(await tab.act((api) => api.claimLostHostWin())).toBe(false);
+    expect(await tab.act((api) => api.leaveRoom(false))).toBe(true);
+    await settle(1_000);
+    expect(service.submitRatedResult).not.toHaveBeenCalled();
+  });
+
+  it('is given in the count-in to a player who was online all the time', async () => {
+    const { tab } = await lostInCountIn();
+    await settle(125_000);
+    expect(await tab.act((api) => api.claimLostHostWin())).toBe(true);
+    expect(results(tab)).toMatchObject([{ reason: 'disconnected', winner: tab.api.mySeat }]);
+  });
+
+  it.each(['button', 'leaving'])('waits for a fresh check after the member\'s computer slept: %s', async (way) => {
+    const { tab, channel } = await visiting(9);
+    channel.close();
+    await settle(30_000);
+    const answer = slowCheck();
+    sleep(10 * 60_000);
+    if (way === 'button') {
+      expect(await tab.act((api) => api.claimLostHostWin())).toBe(false);
+      await settle(1_000);
+      expect(tab.api).toMatchObject({ status: 'host_lost', claimReady: false, leaving: 'away' });
+      expect(await tab.act((api) => api.claimLostHostWin())).toBe(false);
+      await answer();
+      // The sleep does not count: about 90 of the 120 seconds are still to come.
+      expect(tab.api.claimReady).toBe(true);
+      expect(tab.api.hostClaimSecondsLeft).toBeGreaterThan(80);
+      expect(await tab.act((api) => api.claimLostHostWin())).toBe(false);
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+      await settle(110_000);
+      expect(await tab.act((api) => api.claimLostHostWin())).toBe(true);
+    } else {
+      await tab.act((api) => api.leaveRoom(false));
+      await settle(1_000);
+      expect(service.submitRatedResult).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each(['button', 'leaving'])('waits for a fresh check after the host\'s computer slept: %s', async (way) => {
+    const { tab, guest } = await hosting(9);
+    guest.channel.close();
+    await settle(30_000);
+    const answer = slowCheck();
+    sleep(10 * 60_000);
+    if (way === 'button') {
+      expect(await tab.act((api) => api.claimDisconnectWin())).toBe(false);
+      await settle(1_000);
+      expect(tab.api).toMatchObject({ claimReady: false, leaving: 'away', state: { phase: 'paused', results: [] } });
+      await answer();
+      await tab.act((api) => api.claimDisconnectWin());
+      expect(results(tab)).toEqual([]);
+      vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true })));
+      await settle(110_000);
+      await tab.act((api) => api.claimDisconnectWin());
+      expect(results(tab)).toMatchObject([{ reason: 'disconnected', winner: tab.api.mySeat }]);
+    } else {
+      await tab.act((api) => api.leaveRoom(false));
+      await settle(1_000);
+      expect(service.submitRatedResult).not.toHaveBeenCalled();
+    }
+  });
+
+  it('waits to hear from the host again when the other player is away and the computer slept', async () => {
+    const world = await visiting(9, { hostPlays: false });
+    world.apply(onConnectionLost(world.host.state, world.rival, Date.now()));
+    await world.pass(121_000);
+    expect(world.tab.api.leaving).toBe('claims');
+    sleep(10 * 60_000);
+    await world.tab.act((api) => api.leaveRoom(false));
+    await settle(1_000);
+    expect(service.submitRatedResult).not.toHaveBeenCalled();
+  });
+});
+
 describe('a player whose profile cannot be loaded', () => {
   const known: RoomUser = { uid: me.uid, displayName: 'Me from the login', photoURL: '', isGuest: false };
 
