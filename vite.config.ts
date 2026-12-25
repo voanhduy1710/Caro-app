@@ -12,6 +12,9 @@ export default defineConfig({
     port: 5175,
     strictPort: true,
     host: true,
+    // An own list replaces Vite's built-in one, so its entries are repeated here.
+    // .mcp.json holds account keys and must never be handed out.
+    fs: { deny: ['.env', '.env.*', '*.{crt,pem,key,p12,pfx,cer,der}', '.npmrc', '.yarnrc.yml', '**/.git/**', '.mcp.json'] },
   },
   build: {
     // Keep the heavy, rarely-changing dependencies out of the app chunk so a
