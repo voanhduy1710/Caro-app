@@ -35,6 +35,7 @@ import {
   DOUBLE_DOWN_BONUS,
   GAME_PHASES,
   GRACE_MS,
+  holdGrace,
   liveClocks,
   pieceAt,
   PING_INTERVAL_MS,
@@ -44,6 +45,7 @@ import {
 } from './roomEngine';
 import { claimLostHost } from './hostLossClaim';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
+import { createConnectionWatch, reachesServer } from './ownConnection';
 import { DIAL_MS, redialDue } from './redial';
 import { createRoomActions } from './useRoomActions';
 import { createRoomHost } from './useRoomHost';
@@ -120,6 +122,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
   const [closedReason, setClosedReason] = useState<ClosedReason | null>(null);
   const [pendingMove, setPendingMove] = useState<[number, number] | null>(null);
   const [hostLostSince, setHostLostSince] = useState<number | null>(null);
+  /** This device cannot reach the internet, found out while a disconnect win is waited for. */
+  const [ownOffline, setOwnOffline] = useState(false);
   const [tease, setTease] = useState<TeaseNotice | null>(null);
   const [seatOpened, setSeatOpened] = useState<SeatOpenedNotice | null>(null);
   /** Rating news this device learned from the server, by game id. */
@@ -154,6 +158,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       fullStateAt: 0,
       lastHeard: 0,
       hostLostSince: null as number | null,
+      /** How much of the time since then this device was offline itself. It does not count towards claiming the win. */
+      hostLostHeldMs: 0,
       lastRetryAt: 0,
       connectAttempts: 0,
       /** A try to reach the host is running: not answered by a WELCOME yet, and not failed. */
@@ -251,7 +257,20 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       snapshotEveryMs: SNAPSHOT_EVERY_MS,
     });
     const hostApply = host.apply;
-    const hostLoop = host.loop;
+    const connection = createConnectionWatch({
+      probe: reachesServer,
+      onHold: (ms) => {
+        if (r.role === 'host' && r.engine) hostApply(holdGrace(r.engine, ms, Date.now()), null);
+        else r.hostLostHeldMs += ms;
+      },
+      onChange: setOwnOffline,
+    });
+    const hostLoop = () => {
+      host.loop();
+      const room = r.engine?.room;
+      const waiting = room?.phase === 'paused' && room.members.some((m) => !m.connected && seatOf(room, m.id) !== null);
+      connection.tick(waiting === true, Date.now());
+    };
     const publishHost = host.publish;
     const saveSnapshot = host.saveSnapshot;
     const acceptConnection = host.acceptConnection;
@@ -265,6 +284,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     const memberLoop = () => {
       if (r.role !== 'member' || r.terminal) return;
       const now = Date.now();
+      const phase = r.mirror?.phase;
+      connection.tick(r.hostLostSince !== null && (phase === 'playing' || phase === 'paused') && r.mirror !== null && seatOf(r.mirror, r.memberId) !== null, now);
       // A data channel that never opens fires no event at all (typical behind
       // a VPN such as Cloudflare WARP, or a strict NAT with no reachable TURN
       // relay), so the first join needs its own deadline.
@@ -294,6 +315,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     const startHostLost = () => {
       if (r.hostLostSince !== null || r.terminal) return;
       r.hostLostSince = Date.now();
+      r.hostLostHeldMs = 0;
       r.lastRetryAt = Date.now();
       r.dialling = false;
       setHostLostSince(r.hostLostSince);
@@ -601,7 +623,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
 
     const claimLostHostWin = () => {
       if (r.role !== 'member' || r.terminal || !r.mirror || !r.memberId || r.hostLostSince === null) return false;
-      const next = claimLostHost(r.mirror, r.memberId, r.hostLostSince, Date.now());
+      const next = claimLostHost(r.mirror, r.memberId, r.hostLostSince + r.hostLostHeldMs, Date.now());
       if (!next) return false;
       lifecycle.stopAfterLocalClaim();
       r.hostLostSince = null;
@@ -701,7 +723,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     hostNow,
     hostGraceSecondsLeft,
   } = useRoomTiming(core.r, state, hostLostSince, HOST_LOST_GIVE_UP_MS);
-  const hostClaimSecondsLeft = hostLostSince === null ? null : Math.max(0, Math.ceil((CLAIM_DISCONNECT_WIN_MS - (Date.now() - hostLostSince)) / 1000));
+  const hostClaimSecondsLeft = hostLostSince === null ? null : Math.max(0, Math.ceil((CLAIM_DISCONNECT_WIN_MS - (Date.now() - hostLostSince - core.r.hostLostHeldMs)) / 1000));
 
   const dismissTease = useCallback(() => setTease(null), []);
   const dismissSeatOpened = useCallback(() => setSeatOpened(null), []);
@@ -748,6 +770,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     pendingMove,
     hostGraceSecondsLeft,
     hostClaimSecondsLeft,
+    ownOffline,
     hostNow,
     countdownSecondsLeft,
     teaseNotice: tease,

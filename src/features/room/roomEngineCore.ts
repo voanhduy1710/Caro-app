@@ -236,6 +236,24 @@ export const applyIntent = (state: EngineState, intent: Intent, fromMemberId: st
   return finalize(state, d, ctx);
 };
 
+/**
+ * Time in which the host itself was offline does not count against the players
+ * it could not see: their seats are held, and the win cannot be claimed, for
+ * that much longer.
+ */
+export const holdGrace = (state: EngineState, ms: number, now: number, env: EngineEnv = cryptoEnv): EngineResult => {
+  const d = cloneState(state);
+  const ctx = newCtx(now, env);
+  for (const m of d.room.members) {
+    const endsAt = d.host.graceEndsAt[m.id];
+    if (m.connected || endsAt === undefined) continue;
+    d.host.graceEndsAt[m.id] = endsAt + ms;
+    m.graceMsLeft = endsAt + ms - now;
+    ctx.timeLeftMoved = true;
+  }
+  return finalize(state, d, ctx);
+};
+
 /** The host's browser signed in or out. The host has no connection to say HELLO on, so the room is told here. */
 export const refreshHostProfile = (state: EngineState, claimed: unknown, now: number, env: EngineEnv = cryptoEnv): EngineResult => {
   const d = cloneState(state);

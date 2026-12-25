@@ -8,6 +8,7 @@ import type { Clocks, Game, GameResult, RoomState } from './roomEngine';
 import type { Intent, IntentPayloads, RatingReportStatus, Seat } from './protocol';
 import { buildRatedBody, startGameNotes, verifyResult } from './ratingCheck';
 import { signed } from './roomRating';
+import { t } from '../i18n/language';
 import { LOGIN_CHANGED_NOTE, loginDiffersFromSeat, seatedRatedUid } from './roomAccount';
 
 interface RoomRatingState {
@@ -104,7 +105,8 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     const game = state.games.get(result.gameId) ?? null;
     const verdict = verifyResult(result, game, player.memberId, seat, state.resultClocks.get(result.gameId) ?? null);
     if (verdict === 'unverifiable') {
-      setRatingNote(result.gameId, 'Not rated: the result could not be confirmed on this device.');
+      const cutOff = result.reason === 'disconnected' && result.winner !== seat;
+      setRatingNote(result.gameId, cutOff ? t('room.rate.cutOff') : 'Not rated: the result could not be confirmed on this device.');
       if (isSubmitter) report(result.gameId, 'skipped', 'unverified');
       return;
     }

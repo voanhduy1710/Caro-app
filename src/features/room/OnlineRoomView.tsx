@@ -544,7 +544,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       title: sheetTheme ? 'Đang kết nối lại…' : t('room.paused.waitingHost'),
       body: sheetTheme
         ? 'Mất kết nối với máy chủ. Các thay đổi sẽ được đồng bộ khi có kết nối lại.'
-        : t('room.paused.hostBody'),
+        : t(room.ownOffline ? 'room.paused.ownOffline' : 'room.paused.hostBody'),
       actions: canClaimWin ? (
         <button
           onClick={room.claimLostHostWin}
@@ -641,6 +641,8 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
         title: sheetTheme ? 'Đang chờ người cộng tác' : t('room.paused.title'),
         body: sheetTheme
           ? `Đang kết nối lại… ${formatReconnectTime(reconnectSeconds)}`
+          : room.ownOffline
+          ? t('room.paused.ownOffline')
           : t('room.paused.waitingReconnect', { name: away.profile.name, time: formatReconnectTime(reconnectSeconds) }),
         actions: canClaimWin ? (
           <button

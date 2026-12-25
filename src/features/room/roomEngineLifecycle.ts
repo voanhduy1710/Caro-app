@@ -13,6 +13,8 @@ export interface Ctx {
   /** Set by a move that did not end the game: MOVE_APPLIED replaces ROOM_STATE. */
   moveApplied: { n: number; row: number; col: number; corner?: import('./protocol').MoveCorner } | null;
   welcome: { memberId: string; token: string; resumed: boolean; expired: boolean } | null;
+  /** A wait was made longer. It must be sent even when the time left happens to read the same as when it began. */
+  timeLeftMoved?: boolean;
 }
 
 export const newCtx = (now: number, env: EngineEnv): Ctx => ({
@@ -408,7 +410,7 @@ const runStartChecks = (d: EngineState, ctx: Ctx): void => {
 export const finalize = (before: EngineState, d: EngineState, ctx: Ctx): EngineResult => {
   runStartChecks(d, ctx);
 
-  const changed = JSON.stringify(before.room) !== JSON.stringify(d.room);
+  const changed = ctx.timeLeftMoved === true || JSON.stringify(before.room) !== JSON.stringify(d.room);
   if (changed) d.room.rev = before.room.rev + 1;
 
   const { game } = d.room;

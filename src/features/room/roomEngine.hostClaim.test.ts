@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_ROOM_SETTINGS } from '../settings/types';
-import { applyIntent, CLAIM_DISCONNECT_WIN_MS, COUNTDOWN_MS, createRoom, onCountdownDone, tick } from './roomEngine';
+import { applyIntent, CLAIM_DISCONNECT_WIN_MS, COUNTDOWN_MS, createRoom, GRACE_MS, holdGrace, onConnectionLost, onCountdownDone, tick, toWire } from './roomEngine';
+import type { EngineState } from './roomEngine';
 import { claimLostHost } from './hostLossClaim';
 
 const host = { uid: '11111111-1111-4111-8111-111111111111', name: 'Host', isGuest: false };
@@ -46,5 +47,37 @@ describe('claim after the host disconnects', () => {
     const gameId = state.room.game!.id;
     const ended = applyIntent(state, { type: 'RESIGN', payload: { gameId } }, guestId, 10_001).state;
     expect(claimLostHost(ended.room, guestId, 10_000, deadline)).toBeNull();
+  });
+});
+
+describe('time the host itself was offline', () => {
+  const dropped = () => {
+    const { state, guestId } = playing();
+    return { state: onConnectionLost(state, guestId, 10_000).state, guestId };
+  };
+  const claim = (state: EngineState, now: number) =>
+    applyIntent(state, { type: 'CLAIM_DISCONNECT_WIN', payload: { gameId: state.room.game!.id } }, state.host.hostMemberId, now);
+
+  it('does not bring the host closer to claiming the win', () => {
+    const { state } = dropped();
+    const at = 10_000 + CLAIM_DISCONNECT_WIN_MS;
+    expect(claim(state, at).state.room.phase).toBe('ended');
+    const held = holdGrace(state, 50_000, 60_000).state;
+    const early = claim(held, at);
+    expect(early.state.room.phase).toBe('paused');
+    expect(early.replies[0].message).toMatchObject({ type: 'REJECTED', payload: { reason: 'reconnect_grace', retryInMs: 50_000 } });
+    expect(claim(held, at + 50_000).state.room.phase).toBe('ended');
+  });
+
+  it('tells everyone the new time left', () => {
+    const { state, guestId } = dropped();
+    const held = holdGrace(state, 50_000, 60_000);
+    expect(held.state.room.rev).toBe(state.room.rev + 1);
+    expect(toWire(held.state, 60_000).members.find((m) => m.id === guestId)?.graceMsLeft).toBe(GRACE_MS);
+  });
+
+  it('touches nobody who is connected', () => {
+    const { state } = playing();
+    expect(holdGrace(state, 50_000, 60_000).state.room).toEqual(state.room);
   });
 });
