@@ -6,7 +6,7 @@ import type { UserProfile } from '../auth/AuthContext';
 import { SEATS, seatOf } from './roomEngine';
 import type { Clocks, Game, GameResult, RoomState } from './roomEngine';
 import type { Intent, IntentPayloads, RatingReportStatus, Seat } from './protocol';
-import { buildRatedBody, verifyResult } from './ratingCheck';
+import { buildRatedBody, startGameNotes, verifyResult } from './ratingCheck';
 import { signed } from './roomRating';
 import { LOGIN_CHANGED_NOTE, loginDiffersFromSeat, seatedRatedUid } from './roomAccount';
 
@@ -28,7 +28,7 @@ interface CreateRoomRatingsOptions {
   handlersRef: MutableRefObject<{ onRated?: () => void }>;
   sendIntent: (intent: Intent) => boolean;
   setRatingNotes: (update: (previous: Record<string, string>) => Record<string, string>) => void;
-  writeHandled: (handled: string[]) => void;
+  rememberHandled: (key: string) => void;
   /** Tells the player something now, outside any game's result (a toast). */
   warn?: (text: string) => void;
 }
@@ -58,7 +58,7 @@ const ticketSessionMatches = async (uid: string): Promise<boolean> => {
   }
 };
 
-export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, writeHandled, warn }: CreateRoomRatingsOptions) => {
+export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, setRatingNotes, rememberHandled, warn }: CreateRoomRatingsOptions) => {
   const warnedLoginChange = new Set<string>();
   const setRatingNote = (gameId: string, text: string) =>
     setRatingNotes((previous) => (previous[gameId] === text ? previous : { ...previous, [gameId]: text }));
@@ -153,9 +153,10 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
         state.ratedRefreshed.add(result.gameId);
         handlersRef.current.onRated?.();
       }
-      if (state.handled.has(result.gameId)) continue;
-      state.handled.add(result.gameId);
-      writeHandled(Array.from(state.handled).slice(-50));
+      const key = `${result.gameId}:${memberId}`;
+      if (state.handled.has(key)) continue;
+      state.handled.add(key);
+      rememberHandled(key);
       writeLocalHistory(result);
       void submitFor(result, seat);
     }
@@ -171,6 +172,7 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     const seat = seatOf(room, memberId);
     const member = room.members.find((candidate) => candidate.id === memberId);
     if (!seat || !member?.profile.rated || seat === 'T') return;
+    startGameNotes(game.id, memberId, game.moves.length);
     // A ticket is written under the browser's login. If that is no longer the
     // account seated here, it would be a ticket for the wrong player and the
     // game could never be rated, so none is requested and the player is told.

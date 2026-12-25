@@ -22,50 +22,91 @@ const TIMEOUT_SLACK_MS = 3_000;
 export type Verdict = 'confirmed' | 'contradicted' | 'unverifiable';
 
 interface MyGameNotes {
-  /** Every move this tab asked for in the game, as `${n}:${row}:${col}`. */
+  /** Every move this device asked for in the game, as `${n}:${row}:${col}`. */
   requested: string[];
   resigned: boolean;
+  /** The move count when these notes began: 0 when this device saw the game start. Earlier moves are not theirs to judge. */
+  from: number;
+  /** When the notes began, so old ones can be cleared away. */
+  at: number;
 }
 
-const notesKey = (gameId: string) => `caro_game_mine:${gameId}`;
+/**
+ * One entry per game and member. Two tabs of one browser can play each other
+ * under two accounts, so a game id alone would mix their moves.
+ */
+const NOTES_PREFIX = 'caro_game_mine:';
+const notesKey = (gameId: string, memberId: string) => `${NOTES_PREFIX}${gameId}:${memberId}`;
+/** Longer than a dropped seat is held, and as long as an unsent result is kept. */
+const NOTES_MAX_AGE_MS = 24 * 60 * 60_000;
 
 /**
- * Kept in sessionStorage so a refresh in the middle of a game still knows which
- * stones were this player's own. A new tab has none, and cannot be the same
- * member anyway.
+ * Kept in localStorage, so a refresh, a reopened tab and the invite link opened
+ * in a new tab all still know which stones were this player's own. Null when
+ * this browser never took notes on the game: then it can judge nothing.
  */
-const readNotes = (gameId: string): MyGameNotes => {
+const readNotes = (gameId: string, memberId: string): MyGameNotes | null => {
   try {
-    const parsed: unknown = JSON.parse(sessionStorage.getItem(notesKey(gameId)) || 'null');
+    const parsed: unknown = JSON.parse(localStorage.getItem(notesKey(gameId, memberId)) || 'null');
     if (parsed && typeof parsed === 'object' && Array.isArray((parsed as MyGameNotes).requested)) {
       const notes = parsed as MyGameNotes;
       return {
         requested: notes.requested.filter((key): key is string => typeof key === 'string'),
         resigned: notes.resigned === true,
+        from: typeof notes.from === 'number' ? notes.from : 0,
+        at: typeof notes.at === 'number' ? notes.at : 0,
       };
     }
   } catch {
     // Unreadable notes are the same as none.
   }
-  return { requested: [], resigned: false };
+  return null;
 };
 
-const writeNotes = (gameId: string, notes: MyGameNotes) => {
+const writeNotes = (gameId: string, memberId: string, notes: MyGameNotes) => {
   try {
-    sessionStorage.setItem(notesKey(gameId), JSON.stringify(notes));
+    localStorage.setItem(notesKey(gameId, memberId), JSON.stringify(notes));
   } catch {
-    // Without storage the check falls back to what this tab saw since it loaded.
+    // Without storage this device simply cannot vouch for the game later.
   }
 };
 
-export const noteRequestedMove = (gameId: string, n: number, row: number, col: number) => {
-  const notes = readNotes(gameId);
-  const key = `${n}:${row}:${col}`;
-  if (!notes.requested.includes(key)) writeNotes(gameId, { ...notes, requested: [...notes.requested, key] });
+const dropOldNotes = (now: number) => {
+  try {
+    const keys = Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i));
+    for (const key of keys) {
+      if (!key?.startsWith(NOTES_PREFIX)) continue;
+      const at: unknown = (JSON.parse(localStorage.getItem(key) || 'null') as { at?: unknown } | null)?.at;
+      if (typeof at !== 'number' || now - at > NOTES_MAX_AGE_MS) localStorage.removeItem(key);
+    }
+  } catch {
+    // Clearing up is a courtesy; the next game tries again.
+  }
 };
 
-export const noteResigned = (gameId: string) => {
-  writeNotes(gameId, { ...readNotes(gameId), resigned: true });
+/**
+ * Starts the notes on a game this member is seated in, before any stone is
+ * played. An empty list is a statement of its own: "no stone here is mine yet",
+ * which is what lets the check dispute stones a host made up.
+ */
+export const startGameNotes = (gameId: string, memberId: string, movesSoFar: number) => {
+  if (readNotes(gameId, memberId)) return;
+  const now = Date.now();
+  dropOldNotes(now);
+  writeNotes(gameId, memberId, { requested: [], resigned: false, from: movesSoFar, at: now });
+};
+
+const notesFor = (gameId: string, memberId: string, movesSoFar: number): MyGameNotes =>
+  readNotes(gameId, memberId) ?? { requested: [], resigned: false, from: movesSoFar, at: Date.now() };
+
+export const noteRequestedMove = (gameId: string, memberId: string, n: number, row: number, col: number) => {
+  const notes = notesFor(gameId, memberId, n);
+  const key = `${n}:${row}:${col}`;
+  if (!notes.requested.includes(key)) writeNotes(gameId, memberId, { ...notes, requested: [...notes.requested, key] });
+};
+
+export const noteResigned = (gameId: string, memberId: string, movesSoFar: number) => {
+  writeNotes(gameId, memberId, { ...notesFor(gameId, memberId, movesSoFar), resigned: true });
 };
 
 /**
@@ -93,16 +134,23 @@ export const verifyResult = (
 ): Verdict => {
   if (!game || game.id !== result.gameId || game.moves.length !== result.movesLength) return 'unverifiable';
   const size = game.settings.boardSize;
-  const notes = readNotes(game.id);
+  const notes = readNotes(game.id, memberId);
 
   // A host that places stones in my seat could otherwise walk me into a loss.
   const since = mySeatSince(game, memberId, seat);
   if (since === null) return 'contradicted';
+  let unknownStone = false;
   for (let i = since; i < game.moves.length; i += 1) {
     if (pieceAt(i, game.openingSeat) !== seat) continue;
     const [row, col] = game.moves[i];
-    if (game.moveBy[i] !== memberId || !notes.requested.includes(`${i}:${row}:${col}`)) return 'contradicted';
+    if (game.moveBy[i] !== memberId) return 'contradicted';
+    if (notes?.requested.includes(`${i}:${row}:${col}`)) continue;
+    // Placed before this device took notes (another device, cleared storage):
+    // neither mine nor forged as far as it can tell.
+    if (!notes || i < notes.from) unknownStone = true;
+    else return 'contradicted';
   }
+  if (unknownStone) return 'unverifiable';
 
   const loser = result.winner === 'DRAW' ? null : otherSeat(result.winner);
   switch (result.reason) {
@@ -124,7 +172,7 @@ export const verifyResult = (
     case 'resigned':
       // Only the loser can know whether they resigned; the winner takes it on
       // trust, and the loser's own client disputes a resignation it never sent.
-      if (seat === loser) return notes.resigned ? 'confirmed' : 'contradicted';
+      if (seat === loser) return !notes ? 'unverifiable' : notes.resigned ? 'confirmed' : 'contradicted';
       return 'confirmed';
     case 'disconnected':
       // The winner's client watched the room's reconnect grace period expire.

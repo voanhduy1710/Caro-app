@@ -51,7 +51,6 @@ import { useRoomTiming } from './useRoomTiming';
 import {
   TAB_ID,
   CHAT_KEEP,
-  HANDLED_RESULTS_KEY,
   clearLastRoom,
   closeConn,
   isRoomState,
@@ -59,6 +58,7 @@ import {
   profileClaim,
   readHandled,
   rejectionText,
+  rememberHandled,
   rememberToken,
   send,
   writeHostBackup,
@@ -541,7 +541,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       handlersRef,
       sendIntent,
       setRatingNotes,
-      writeHandled: (handled) => writeJson(sessionStorage, HANDLED_RESULTS_KEY, handled),
+      rememberHandled,
       warn: notice,
     });
 

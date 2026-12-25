@@ -49,7 +49,7 @@ export const createRoomActions = ({ state, sendIntent, appendChat, notice, setPe
       const game = room?.game;
       if (!room || !game || room.phase !== 'playing' || seatOf(room, state.memberId) !== game.turn) return false;
       const number = game.moves.length;
-      noteRequestedMove(game.id, number, row, col);
+      if (state.memberId) noteRequestedMove(game.id, state.memberId, number, row, col);
       setPendingMove([row, col]);
       // An absent corner is left out, not sent as undefined: the wire encoding turns undefined into null.
       const sent = sendIntent({ type: 'MOVE', payload: { gameId: game.id, n: number, row, col, ...(corner ? { corner } : {}) } });
@@ -62,7 +62,7 @@ export const createRoomActions = ({ state, sendIntent, appendChat, notice, setPe
     answerDoubleDown: (accept: boolean) => { const id = gameId(); return id ? sendIntent({ type: 'DOUBLE_DOWN_ANSWER', payload: { gameId: id, accept } }) : false; },
     offerRematch: () => { const id = gameId(); return id ? sendIntent({ type: 'REMATCH_OFFER', payload: { gameId: id } }) : false; },
     answerRematch: (accept: boolean) => { const id = gameId(); return id ? sendIntent({ type: 'REMATCH_ANSWER', payload: { gameId: id, accept } }) : false; },
-    resign: () => { const id = gameId(); if (!id) return false; noteResigned(id); return sendIntent({ type: 'RESIGN', payload: { gameId: id } }); },
+    resign: () => { const id = gameId(); if (!id) return false; if (state.memberId) noteResigned(id, state.memberId, state.mirror?.game?.moves.length ?? 0); return sendIntent({ type: 'RESIGN', payload: { gameId: id } }); },
     claimDisconnectWin: () => { const id = gameId(); return id ? sendIntent({ type: 'CLAIM_DISCONNECT_WIN', payload: { gameId: id } }) : false; },
     discardGame: () => { const id = gameId(); return id ? sendIntent({ type: 'DISCARD_GAME', payload: { gameId: id } }) : false; },
     updateSettings: (settings: RoomSettings) => sendIntent({ type: 'UPDATE_SETTINGS', payload: { settings } }),

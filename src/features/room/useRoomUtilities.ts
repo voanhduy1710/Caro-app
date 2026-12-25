@@ -12,7 +12,7 @@ import type { StringKey } from '../i18n/strings';
 
 const TOKENS_KEY = 'caro_room_tokens';
 const LAST_ROOM_KEY = 'caro_last_room';
-export const HANDLED_RESULTS_KEY = 'caro_room_handled_results';
+const HANDLED_RESULTS_KEY = 'caro_room_handled_results';
 // A player may close and reopen their tab during the five-hour reconnect grace.
 const TOKEN_TTL_MS = GRACE_MS;
 const LAST_ROOM_TTL_MS = 15 * 60_000;
@@ -235,10 +235,21 @@ export const readLastRoom = (): LastRoom | null => {
 export const clearLastRoom = () => removeKey(localStorage, LAST_ROOM_KEY);
 export const writeLastRoom = (last: LastRoom) => writeJson(localStorage, LAST_ROOM_KEY, last);
 
+const HANDLED_KEPT = 100;
+
+/**
+ * The results this browser has already dealt with, as `${gameId}:${memberId}`
+ * (two accounts can play each other in two tabs of one browser). They outlive
+ * the tab: a winner who opens the link again must not judge the game twice.
+ */
 export const readHandled = (): string[] => {
-  const list = readJson<unknown>(sessionStorage, HANDLED_RESULTS_KEY);
-  return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string').slice(-50) : [];
+  const list = readJson<unknown>(localStorage, HANDLED_RESULTS_KEY);
+  return Array.isArray(list) ? list.filter((id): id is string => typeof id === 'string').slice(-HANDLED_KEPT) : [];
 };
+
+/** Adds to what is stored now, which another tab may have written since. */
+export const rememberHandled = (key: string) =>
+  writeJson(localStorage, HANDLED_RESULTS_KEY, [...readHandled().filter((known) => known !== key), key].slice(-HANDLED_KEPT));
 
 export const setUrlRoom = (code: string | null) => {
   try {
