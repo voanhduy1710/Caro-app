@@ -35,7 +35,7 @@ import type { GameShape, SeatTicket } from './rules.ts';
  *   the tab before submitting.
  * - Per pair of accounts and UTC day: at most PAIR_DAILY_RATED_LIMIT rated
  *   games and at most PAIR_DAILY_GAIN_CAP Elo gained by either from the
- *   other. Over that, the game is recorded unrated (deltas 0, no W/L/D, no
+ *   other. Once either limit is reached, for whichever of the two, the game is recorded unrated (deltas 0, no W/L/D, no
  *   streak) and the response carries `unrated: true` and a `code`.
  * - Either player may dispute a game they and their opponent hold opposite
  *   tickets for. A disputed game counts for nobody, unless the loser later

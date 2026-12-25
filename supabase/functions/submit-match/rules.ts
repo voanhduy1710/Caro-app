@@ -4,13 +4,13 @@
  * index.ts does the database reads and writes.
  *
  * public.finalize_due_match_claims applies the same rules to claimed results
- * (migration 20261118000400_rated_match_limits.sql). Keep the constants there
- * in step with these.
+ * (migration 20261225000100_pair_cap_both_ways.sql). Keep the constants there
+ * in step with these; finalizer.test.ts compares them.
  */
 
 /** At most this many rated games per UTC day between the same two accounts, either order. */
 export const PAIR_DAILY_RATED_LIMIT = 10;
-/** At most this much Elo one account can gain from one opponent per UTC day. */
+/** At most this much Elo one account can gain from one opponent per UTC day; then neither gains or loses. */
 export const PAIR_DAILY_GAIN_CAP = 60;
 /** A rated game has at least this many moves... */
 export const MIN_RATED_MOVES = 9;
@@ -107,31 +107,20 @@ export type PairDecision =
  * Applies the per-pair daily limits to a game's rating changes.
  *
  * - The 11th rated game of the day between two accounts is recorded unrated.
- * - A player whose gain would pass the daily cap against this opponent gets
- *   only what is left of it, and the opponent loses no more than that; with
- *   nothing left the game is recorded unrated.
+ * - Once either player has gained the daily cap from the other, their games
+ *   are recorded unrated for both until the next day: nobody gains, nobody
+ *   loses.
+ * - The game that reaches the cap still counts, for what is left of it: the
+ *   winner gains no more than that and the loser loses no more than that.
  */
 export const applyPairLimits = (delta1: number, delta2: number, stats: PairDayStats): PairDecision => {
   if (stats.ratedGames >= PAIR_DAILY_RATED_LIMIT) return { rated: false, code: 'pair_daily_limit' };
-  let d1 = delta1;
-  let d2 = delta2;
-  if (d1 > 0) {
-    const room = PAIR_DAILY_GAIN_CAP - stats.gained1;
-    if (room <= 0) return { rated: false, code: 'pair_gain_cap' };
-    if (d1 > room) {
-      d1 = room;
-      if (d2 < 0) d2 = Math.max(d2, -room);
-    }
-  }
-  if (d2 > 0) {
-    const room = PAIR_DAILY_GAIN_CAP - stats.gained2;
-    if (room <= 0) return { rated: false, code: 'pair_gain_cap' };
-    if (d2 > room) {
-      d2 = room;
-      if (d1 < 0) d1 = Math.max(d1, -room);
-    }
-  }
-  return { rated: true, delta1: d1, delta2: d2 };
+  const left1 = PAIR_DAILY_GAIN_CAP - stats.gained1;
+  const left2 = PAIR_DAILY_GAIN_CAP - stats.gained2;
+  if (left1 <= 0 || left2 <= 0) return { rated: false, code: 'pair_gain_cap' };
+  if (delta1 > left1) return { rated: true, delta1: left1, delta2: Math.max(delta2, -left1) };
+  if (delta2 > left2) return { rated: true, delta1: Math.max(delta1, -left2), delta2: left2 };
+  return { rated: true, delta1, delta2 };
 };
 
 /** A display name from gomoku_users, made safe to store on a match row. */

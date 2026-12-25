@@ -91,9 +91,13 @@ describe('applyPairLimits', () => {
     expect(applyPairLimits(16, -16, { ...fresh, gained1: PAIR_DAILY_GAIN_CAP })).toEqual({ rated: false, code: 'pair_gain_cap' });
   });
 
-  it('does not let a capped winner protect the loser\'s own gains, nor block losses', () => {
-    // The capped player loses: nothing to cap.
-    expect(applyPairLimits(-16, 16, { ...fresh, gained1: PAIR_DAILY_GAIN_CAP })).toEqual({ rated: true, delta1: -16, delta2: 16 });
+  it('changes nothing for either player once one of them has reached the cap', () => {
+    const none = { rated: false, code: 'pair_gain_cap' };
+    // The player at the cap loses: no loss for them, no gain for the other.
+    expect(applyPairLimits(-16, 16, { ...fresh, gained1: PAIR_DAILY_GAIN_CAP })).toEqual(none);
+    expect(applyPairLimits(16, -16, { ...fresh, gained2: PAIR_DAILY_GAIN_CAP })).toEqual(none);
+    // A draw between unequal ratings moves points too.
+    expect(applyPairLimits(-4, 4, { ...fresh, gained1: PAIR_DAILY_GAIN_CAP })).toEqual(none);
   });
 
   it('stops a farm loop: 10 losses in a row gain the main account at most the cap', () => {
