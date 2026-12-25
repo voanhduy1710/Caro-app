@@ -39,6 +39,22 @@ describe('buildRatedBody', () => {
   });
 });
 
+describe('the duration both players report', () => {
+  const game = (running: boolean, X: number, O: number) =>
+    ({ id: 'g1', clocks: { running, elapsedBySeat: { X, O, T: 0 } }, startedWith: { X: { uid: 'ux' }, O: { uid: 'uo' } }, seatLog: [] }) as unknown as Game;
+
+  it("is the host's final clock, not what a cut-off device counted on its own", () => {
+    // The loser's connection broke 8 seconds before the last stone.
+    const counted = { elapsedBySeat: { X: 20_000, O: 24_800, T: 0 } } as unknown as Clocks;
+    expect(buildRatedBody(result, game(false, 20_000, 16_600), counted).durationMs).toBe(36_600);
+  });
+
+  it('is left out when the final clock never arrived', () => {
+    const counted = { elapsedBySeat: { X: 20_000, O: 24_800, T: 0 } } as unknown as Clocks;
+    expect(buildRatedBody(result, game(true, 20_000, 16_600), counted)).not.toHaveProperty('durationMs');
+  });
+});
+
 /** X plays (7,0) to (7,4), O answers on row 0; X wins on the ninth stone. */
 const MOVES: Array<[number, number]> = Array.from({ length: 9 }, (_, i) => [i % 2 === 0 ? 7 : 0, Math.floor(i / 2)]);
 const ref = (id: string) => ({ memberId: id, uid: `u-${id}`, name: id, rated: true, guest: false });

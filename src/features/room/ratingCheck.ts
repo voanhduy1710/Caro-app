@@ -205,10 +205,14 @@ export const buildRatedBody = (result: GameResult, game: Game | null, clocks: Cl
     gameId: result.gameId,
     moveCount: result.movesLength,
   };
-  // Both players' devices hold the same host clocks, so both send the same
-  // duration; submit-match refuses a pair of reports that disagree.
-  if (clocks) {
-    const { X, O, T } = clocks.elapsedBySeat;
+  // Both players send the host's final, stopped clocks, so both send the same
+  // duration; submit-match refuses a pair of reports that disagree. A device
+  // whose connection broke before the last stone counted its own silence too,
+  // so what it showed is never sent once the game itself is known.
+  const known = game && game.id === result.gameId ? game.clocks : null;
+  const played = known ? (known.running ? null : known) : clocks;
+  if (clocks && played) {
+    const { X, O, T } = played.elapsedBySeat;
     body.durationMs = Math.round(X + O + T);
   }
   if (game && game.id === result.gameId) {
