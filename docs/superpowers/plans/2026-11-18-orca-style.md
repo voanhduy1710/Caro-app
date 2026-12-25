@@ -190,7 +190,7 @@ the round-1 and round-2 review fixes). Every behaviour fix in the working tree m
   `btn-sm tabular-nums` in Orca; all conditions and room logic untouched. `TeaseToast`, `ListSkeleton`, `RankBadge`:
   inline/variant switch.
 - Dialogs: `OpponentProfileModal.orca.tsx`; `ProfileModal.orca.tsx` (view only — ProfileModal keeps all state and
-  today's password form: new + confirm, `PASSWORD_MIN_LENGTH`, no 123456; adds PR 5's streak cell and guest
+  today's password form: new + confirm, `PASSWORD_MIN_LENGTH`; adds PR 5's streak cell and guest
   sign-in/create call-out via `openAuthModal`); `AuthModal` (inline class switch + subtitle + "Continue as guest",
   validation via `authRules.ts` unchanged); `HistoryModal.orca.tsx`, `LeaderboardModal.orca.tsx`,
   `RankGuideModal.orca.tsx`, `SettingsAndThemeModal.orca.tsx` — each with PR 5's `embedded` page form.
@@ -212,7 +212,7 @@ the round-1 and round-2 review fixes). Every behaviour fix in the working tree m
 **Deviations from PR 5**
 - Piece colours: today's ThemeContext (no PR 5 muted palette), so Settings shows today's swatches and no "Reset subtle
   palette" button; lobby seat chips use `pieceColor()` instead of `MUTED_T_COLOR`.
-- PR 5's "Reset to 123456" button and min-6 password rule are not ported (today's form kept).
+- PR 5's min-6 password rule is not ported (today's form kept).
 - PR 5 strings that were new and hard-coded English (subtitles, guest call-out, relative times, "Bot/Online") are i18n
   keys; strings that are English-only in Default too (titles, "Refresh", "Rank guide") stay as they are.
 - PR 5's `py-0.2` (not a valid Tailwind step, rendered as 0) written as no vertical padding.

@@ -12,9 +12,9 @@ import {
 describe('authRules', () => {
   it('uses one password minimum of 8', () => {
     expect(PASSWORD_MIN_LENGTH).toBe(8);
-    expect(isValidPassword('1234567')).toBe(false);
-    expect(isValidPassword('123456')).toBe(false);
-    expect(isValidPassword('12345678')).toBe(true);
+    expect(isValidPassword('short-7')).toBe(false);
+    expect(isValidPassword('short6')).toBe(false);
+    expect(isValidPassword('long-ok8')).toBe(true);
   });
 
   it('accepts usernames the sign-up form and the database accept', () => {

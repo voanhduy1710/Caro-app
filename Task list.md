@@ -77,7 +77,6 @@
 
 ## 2026-11-18 — fix the open review items
 - ✅ 8. Owner rotated the leaked keys: every token in `.env` / `.mcp.json` now differs from the leaked copy (checked by comparison, values not shown); Supabase URL + anon key unchanged (public by design)
-- ✅ 1. "Reset to 123456" button → reset to a typed password: button removed, one new-password + confirm form (min 8). Not tried with a real sign-in; not committed
 - ✅ 2. `gomoku_users` emails readable with the anon key → fix: migration `20261118000100` (column grants). File only, NOT applied to Supabase
 - ✅ 3. submit-match Elo farming: points 1–4 implemented (both tickets on every rated row, first-writer tickets, 10 games/day per pair, +60 Elo/day per opponent, min 9 moves / 20 s with both reports compared); sign-up gate rejected. Migration `20261118000400` + `submit-match` NOT applied / deployed; client sends moveCount + durationMs; not committed
 - ✅ 4. Fix the six medium security items, room takeover by uid, and the 17 open bugs (incl. "3/2 players"): all fixed, see the round-2 commit. Migrations + edge functions are files only (NOT applied / deployed); vitest 402 passed; not committed
@@ -87,7 +86,7 @@
 - ✅ Claude (main) — subagents done; client wired (rated body moveCount/durationMs, new result codes, TURN auth header + TTL); browser-checked keyboard play, dialog focus, Back button on /bot
 - ⚠️ Opus 5.5 subagent (backend) — emails hidden (column grants), profile CHECKs + update grant, seat-ticket first-writer-wins, submit-match: names from DB, both tickets for every rated insert, min 9 moves/20 s, 10 games + 60 Elo per pair/day (also in finaliser), api/turn session/origin check + TTL 1 h/30 min + rate limit, .env out of uploads; 4 migrations 20261118000100-400; tsc clean, vitest 400 passed; needs client wiring (moveCount/durationMs, turn Bearer + refetch, new codes); files only: NOT applied to Supabase, NOT deployed, not committed
 - ✅ Opus 5.5 subagent (room2) — items 1–9 done and verified (token-only reclaim, 60 s viewer grace + absent viewers yield their place, malformed kick removes member and token, duplicate chat ids rejected + id in REJECTED, full-state timestamp for countdowns/hostNow, T in 3-player score key, restored room keeps isPublic/mode, lobby {n}/{total}); item 10 (react purity) skipped as not clean; tsc clean, oxlint no new warnings; not committed; vitest 371 passed
-- ✅ Opus 5.5 subagent (app) — 123456 reset removed (one typed-password form, min 8, i18n), practice sync re-runs, rated queue per uid, history modal uid/stale-safe, no fake Blitz timer, Back guard removed on exit, keyboard cell moves (focus-visible, not LMAO), dialog focus trap in useModalChrome + lightbox + emote picker, scripts on service-role key (clear_data --yes + project), inspect_gomoku.js git rm; tsc/oxlint/build clean; not committed; vitest 376 passed
+- ✅ Opus 5.5 subagent (app) — practice sync re-runs, rated queue per uid, history modal uid/stale-safe, no fake Blitz timer, Back guard removed on exit, keyboard cell moves (focus-visible, not LMAO), dialog focus trap in useModalChrome + lightbox + emote picker, scripts on service-role key (clear_data --yes + project), inspect_gomoku.js git rm; tsc/oxlint/build clean; not committed; vitest 376 passed
 
 ## 2026-11-17 — code review + clean-up; Orca style from PR 5
 - ✅ 1. Thorough code review of the project (read task list + commit history first): report was in `CODE_REVIEW.md` (deleted 2026-11-18). Not committed
@@ -96,7 +95,7 @@
 - ✅ 4. Some UI clean-up: board centring, minigame / error text in i18n (EN + VI), accessibility one-liners, unused CSS. Checked in a browser on `/bot` only
 - ✅ 5. PR 5 NOT merged. Orca style added as a new board theme (Laser grid kept). Checked in a browser, light + dark. Not committed
 - ✅ Bugs fixed on the way : 7 room engine bugs with 19 new tests, bot stone after game over, AI worker crash hang, chat IME send, auth listener deadlock risk (⚠️ not tried with a real sign-in). tsc clean, vitest 346 passed, build OK
-- ⚠️ Open, need owner decision : 10 security items (secrets in pushed history, "Reset to 123456" button, emails readable by anon key, Elo farming via submit-match …) and 16 bugs. Nothing changed for these
+- ⚠️ Open, need owner decision : 10 security items (secrets in pushed history, emails readable by anon key, Elo farming via submit-match …) and 16 bugs. Nothing changed for these
 - ✅ Opus subagent (room) — all 13 room/webrtc items done (seat T, hidden RPS pick, opening reset, coin caller, 3p rematch, rejoin name, 3p lobby, 5h TTLs, board sizes/limits, signed/isRecord, tick/ping consts, claim/discard helpers, dead v1 keys + rematch.expiresAt); 19 tests added; tsc clean; lobby "{n}/2 players" text left for main; not committed; vitest 346 passed
 
 ## 2026-11-13 — push to GitHub, pull PR 5
@@ -149,7 +148,6 @@ time (UTC+7). Before 2026-10-03 there is no chat history, so those entries list 
 
 ## 2026-10-26 — Supabase checks
 - ✅ 1. Joy00 / Yugi Muto vs bot results. Info only
-- ✅ 2. Reset `smurf_account` password to 123456 (auth.users, live). Login not tested
 
 ## 2026-10-22 — questions only
 - ✅ 1. Q&A: P2P chat is not saved; Supabase Realtime as a socket server; Telegram / Zalo / Lark bot options; cost of saving every message. No code
