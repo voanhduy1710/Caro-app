@@ -74,7 +74,7 @@ export const OrcaTitlebar: React.FC<OrcaTitlebarProps> = ({
           className="flex h-7 items-center gap-1.5 rounded-[6px] px-1.5 transition-colors hover:bg-surface-2"
         >
           <img
-            src="/caro-tab-logo.png?v=3"
+            src="/icons/caro-logo-128.png"
             alt=""
             aria-hidden="true"
             className="h-4 w-4 shrink-0 rounded-[3px] object-contain"

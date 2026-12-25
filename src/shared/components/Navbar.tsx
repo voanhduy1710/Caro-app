@@ -65,7 +65,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           className="flex shrink-0 items-center gap-2.5 select-none rounded-md px-1 py-1 transition-colors hover:bg-surface-2"
         >
           <img
-            src="/caro-tab-logo.png"
+            src="/icons/caro-logo-128.png"
             alt=""
             aria-hidden="true"
             className="h-8 w-8 rounded-sm"

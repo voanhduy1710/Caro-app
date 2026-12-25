@@ -80,7 +80,7 @@ export const MobileTopbar: React.FC<MobileTopbarProps> = ({
           className="flex shrink-0 items-center gap-1.5 rounded-[6px] py-1 pr-1.5 transition-colors hover:bg-surface-2"
         >
           <img
-            src="/caro-tab-logo.png?v=3"
+            src="/icons/caro-logo-128.png"
             alt=""
             aria-hidden="true"
             className="h-[18px] w-[18px] shrink-0 rounded-[4px] object-contain"
