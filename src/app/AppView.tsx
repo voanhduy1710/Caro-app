@@ -41,7 +41,7 @@ import type { PairSource } from '../features/pairing/usePairHost';
 import { isConfirmedRematch, rematchNeedsConfirm } from '../features/pairing/practiceSnapshot';
 import type { PracticeMatchViewProps, PracticeRematchOptions } from './PracticeMatchView';
 import { parseRoomCode } from '../features/room/protocol';
-import { LEAVE_COUNTS_FROM_MOVES } from '../features/room/leavingRule';
+import { LEAVE_COUNTS_FROM_MOVES, LEAVING_TEXT } from '../features/room/leavingRule';
 import { isRatedGame } from '../features/room/roomAccount';
 import { useIsOrca } from '../features/theme/uiStyle';
 import { cn } from '../shared/ui/cn';
@@ -529,7 +529,7 @@ export const App: React.FC = () => {
    * start is a new game, and a new game ends the pairing.
    */
   const startBotGame = (rematch: boolean) => {
-    if (roomActive) room.leaveRoom();
+    if (roomActive && !room.leaveRoom()) return;
     setBotUrl(true);
     practiceGameGenerationRef.current += 1;
     if (!rematch) setPracticeGameNumber((n) => n + 1);
@@ -770,9 +770,10 @@ export const App: React.FC = () => {
   /* ------------------------ Orca shell: actions & tabs ---------------------- */
 
   // What leaving the room costs, as the dialog shows it (see features/room/leavingRule.ts).
-  const { leaveCounts } = room;
+  const { leaveCounts, leaving } = room;
   const leaveWarning = (otherwise: string) => {
-    if (leaveCounts) return room.isHost ? `${otherwise} ${t('room.leave.losesNow')}` : t('room.leave.losesNow');
+    const cost = LEAVING_TEXT[leaving];
+    if (cost) return room.isHost ? `${otherwise} ${t(cost)}` : t(cost);
     const rated = room.state && room.state.phase !== 'ended' && room.mySeat && isRatedGame(room.state);
     return rated ? `${otherwise} ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}` : otherwise;
   };

@@ -28,7 +28,7 @@ import { DOUBLE_DOWN_ANSWER_MOVES, DOUBLE_DOWN_BONUS, MAX_MEMBERS, SEATS, active
 import type { Member } from './roomEngine';
 import type { ChatMessage } from '../webrtc/types';
 import { describeRating } from './roomRating';
-import { LEAVE_COUNTS_FROM_MOVES } from './leavingRule';
+import { LEAVE_COUNTS_FROM_MOVES, LEAVING_TEXT } from './leavingRule';
 import { isRatedGame } from './roomAccount';
 import type { SeatNotice } from './seatTickets';
 import type { StringKey } from '../i18n/strings';
@@ -44,6 +44,13 @@ const SEAT_NOTICES: Record<SeatNotice, StringKey> = {
 
 /** The leaving rule in the words of the Spreadsheet disguise: "trash" is its name for resigning. */
 const SHEET_LOSS = 'Lúc này, thao tác này được ghi nhận giống như chuyển tệp vào thùng rác.';
+const SHEET_LEAVING = {
+  free: null,
+  loses: SHEET_LOSS,
+  away: 'Cộng tác viên kia đang ngoại tuyến. Nếu bạn đóng trước khi xác nhận, họ có thể quay lại và nhận tệp.',
+  claims: 'Cộng tác viên kia đã ngoại tuyến hơn hai phút. Đóng lúc này sẽ xác nhận tệp cho bạn.',
+  hostAway: 'Không liên lạc được với chủ sở hữu. Nếu bạn đóng lúc này, cộng tác viên kia có thể nhận tệp.',
+} as const;
 
 const formatReconnectTime = (seconds: number | null | undefined) => {
   if (seconds === null || seconds === undefined) return '';
@@ -73,6 +80,8 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
   const mySeat = room.mySeat;
   const game = s?.game ?? null;
   const phase = s?.phase ?? 'waiting';
+  /** A game is on the board, running or stopped: the time in which a win can be claimed from an absent host. */
+  const underWay = phase === 'playing' || phase === 'paused' || (phase === 'countdown' && s?.countdown?.resuming === true);
   const members = useMemo(() => s?.members ?? [], [s?.members]);
   const occupantOf = (seat: Seat): Member | null => (s ? (members.find((m) => m.id === s.seats[seat]) ?? null) : null);
   const requiredSeats = s ? activeSeats(game?.settings ?? s.settings) : [];
@@ -137,7 +146,11 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
   // Leaving a ranked game past its first moves loses it (leavingRule.ts). Every
   // dialog below says so, or says from when, and hands on what it said: if
   // that has changed when the player agrees, the room asks again.
-  const { leaveCounts } = room;
+  const { leaveCounts, leaving } = room;
+  const leavingKey = LEAVING_TEXT[leaving];
+  const leavingText = leavingKey ? t(leavingKey) : null;
+  const leavingSheet = SHEET_LEAVING[leaving];
+  const leaveConfirm: StringKey | null = leaveCounts ? 'room.leave.confirm' : leaving === 'claims' ? 'room.leave.claimConfirm' : null;
   const leaveNow = useCallback(() => { room.leaveRoom(leaveCounts); }, [room, leaveCounts]);
   const ruleHint = s && game && phase !== 'ended' && isRatedGame(s) ? ` ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}` : '';
 
@@ -155,14 +168,14 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       }
       setConfirmSpec({
         title: t('room.confirm.closeTitle'),
-        body: leaveCounts
-          ? `${t('room.confirm.closeBody', { others })} ${t('room.leave.losesNow')}`
+        body: leavingText
+          ? `${t('room.confirm.closeBody', { others })} ${leavingText}`
           : t(game && phase !== 'ended' ? 'room.confirm.closeBodyGame' : 'room.confirm.closeBody', { others }) + ruleHint,
-        confirmLabel: t(leaveCounts ? 'room.leave.confirm' : 'room.confirm.closeConfirm'),
+        confirmLabel: t(leaveConfirm ?? 'room.confirm.closeConfirm'),
         cancelLabel: t('room.confirm.stay'),
         sheet: {
           title: 'Xóa tệp này?',
-          body: leaveCounts ? `Mọi người đang mở tệp sẽ mất quyền truy cập. ${SHEET_LOSS}` : 'Mọi người đang mở tệp sẽ mất quyền truy cập.',
+          body: leavingSheet ? `Mọi người đang mở tệp sẽ mất quyền truy cập. ${leavingSheet}` : 'Mọi người đang mở tệp sẽ mất quyền truy cập.',
           confirmLabel: 'Xóa',
           cancelLabel: 'Hủy',
         },
@@ -174,12 +187,12 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
     if (mySeat && (phase === 'opening' || phase === 'playing' || phase === 'paused' || phase === 'countdown')) {
       setConfirmSpec({
         title: t('room.confirm.leaveTitle'),
-        body: leaveCounts ? t('room.leave.losesNow') : t('room.confirm.leaveBody') + ruleHint,
-        confirmLabel: t(leaveCounts ? 'room.leave.confirm' : 'room.confirm.leaveConfirm'),
+        body: leavingText ?? t('room.confirm.leaveBody') + ruleHint,
+        confirmLabel: t(leaveConfirm ?? 'room.confirm.leaveConfirm'),
         cancelLabel: t('room.confirm.stay'),
         sheet: {
           title: 'Đóng tệp?',
-          body: leaveCounts ? SHEET_LOSS : 'Bạn có thể mở lại tệp này sau với quyền xem.',
+          body: leavingSheet ?? 'Bạn có thể mở lại tệp này sau với quyền xem.',
           confirmLabel: 'Đóng',
           cancelLabel: 'Hủy',
         },
@@ -189,7 +202,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       return;
     }
     leaveNow();
-  }, [s, room.isHost, game, mySeat, phase, leaveNow, leaveCounts, ruleHint, exitKeepsGame, t]);
+  }, [s, room.isHost, game, mySeat, phase, leaveNow, leaveConfirm, leavingText, leavingSheet, ruleHint, exitKeepsGame, t]);
 
   useEffect(() => {
     exitRef.current = requestExit;
@@ -198,7 +211,15 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
     };
   }, [exitRef, requestExit]);
 
+  /** Until the win is claimed an absent opponent keeps the seat: the room says so, and there is nothing to confirm. */
+  const opponentAway = leaving === 'away' || leaving === 'claims' || leaving === 'hostAway';
+  const isOpponent = (memberId: string | null | undefined) => Boolean(s && mySeat && memberId && s.seats[otherSeat(mySeat)] === memberId);
+
   const requestKick = (member: Member) => {
+    if (opponentAway && isOpponent(member.id)) {
+      room.kickMember(member.id, false);
+      return;
+    }
     const seated = s ? SEATS.some((seat) => s.seats[seat] === member.id) : false;
     const midGame = phase === 'opening' || phase === 'playing' || phase === 'paused';
     const loses = leaveCounts && seated && member.id !== me;
@@ -246,7 +267,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
   };
 
   const requestBecomeViewer = () => {
-    if (phase === 'opening' || phase === 'playing' || phase === 'paused' || phase === 'countdown') {
+    if (!opponentAway && (phase === 'opening' || phase === 'playing' || phase === 'paused' || phase === 'countdown')) {
       setConfirmSpec({
         title: t('room.confirm.giveUpTitle'),
         body: leaveCounts ? t('room.leave.losesNow') : t('room.confirm.giveUpBody') + ruleHint,
@@ -452,7 +473,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
     return <OnlineRoomConnecting status={room.status} roomId={room.roomId} seconds={room.hostGraceSecondsLeft} onCancel={leaveNow} />;
   }
 
-  const hostLostStrip = room.status === 'host_lost' ? <HostLostStrip seconds={phase === 'playing' || phase === 'paused' ? room.hostClaimSecondsLeft : room.hostGraceSecondsLeft} /> : null;
+  const hostLostStrip = room.status === 'host_lost' ? <HostLostStrip seconds={underWay ? room.hostClaimSecondsLeft : room.hostGraceSecondsLeft} /> : null;
   /* ------------------------------ chat room ------------------------------ */
 
   if (s.mode === 'chat') {
@@ -585,7 +606,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
   // Orca (PR 5) draws the paused overlay's buttons small.
   const pausedBtn = isOrca ? ' btn-sm tabular-nums' : '';
   let paused: { title: string; body?: string; actions?: React.ReactNode } | null = null;
-  if (room.status === 'host_lost' && (phase === 'playing' || phase === 'paused')) {
+  if (room.status === 'host_lost' && underWay) {
     const host = members.find((member) => member.isHost);
     const canClaimWin = Boolean(game && game.settings.playerMode === 'oneVsOne' && mySeat && host && occupantOf(otherSeat(mySeat))?.id === host.id);
     paused = {

@@ -32,7 +32,8 @@ export const claimLostHost = (room: RoomState, claimantId: string, lostAt: numbe
   const host = room.members.find((member) => member.isHost);
   const claimantSeat = seatOf(room, claimantId);
   if (!game || !host || !claimantSeat || claimantSeat === 'T' || claimantId === host.id) return null;
-  if (room.phase !== 'playing' && room.phase !== 'paused') return null;
+  const resuming = room.phase === 'countdown' && room.countdown?.resuming === true;
+  if (room.phase !== 'playing' && room.phase !== 'paused' && !resuming) return null;
   if (game.settings.playerMode !== 'oneVsOne' || now - lostAt < CLAIM_DISCONNECT_WIN_MS) return null;
   if (room.seats[claimantSeat === 'X' ? 'O' : 'X'] !== host.id) return null;
   return endLocally(room, claimantSeat, 'disconnected', now);

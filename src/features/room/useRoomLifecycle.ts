@@ -248,11 +248,16 @@ export const createRoomLifecycle = (options: Options) => {
     if (state.role === 'member' && (state.hostLostSince !== null || !state.hostConn?.open)) options.connectToHost();
   };
 
-  const leaveRoom = () => {
+  /**
+   * `silently`: a member goes as if the connection had dropped. The seat stays
+   * theirs, with everything that means for the player who comes back to it
+   * (leavingRule.ts), and so does the key to return to it.
+   */
+  const leaveRoom = (silently = false) => {
     if (state.role === 'host' && state.engine) { const room = state.engine.room; const closed = { v: PROTOCOL_VERSION, type: 'ROOM_CLOSED' as const, payload: { reason: 'host_left' as const, hostName: room.members[0].profile.name } }; for (const connection of state.conns.values()) { send(connection, closed); closeConn(connection); } roomDiscoveryManager.stopHostingRoom(room.roomId); removeKey(sessionStorage, snapshotKey); forgetHostBackup(room.roomId); }
-    else if (state.role === 'member') { if (state.welcomed && state.hostConn?.open) { send(state.hostConn, { v: PROTOCOL_VERSION, type: 'LEAVE_ROOM', payload: {} }); closeConn(state.hostConn); } if (state.welcomed && state.roomId) writeLastRoom({ roomId: state.roomId, hostName: state.mirror?.members[0]?.profile.name ?? '', leftAt: Date.now(), reason: 'left' });
+    else if (state.role === 'member') { if (state.welcomed && state.hostConn?.open) { if (!silently) send(state.hostConn, { v: PROTOCOL_VERSION, type: 'LEAVE_ROOM', payload: {} }); closeConn(state.hostConn); } if (state.welcomed && state.roomId) writeLastRoom({ roomId: state.roomId, hostName: state.mirror?.members[0]?.profile.name ?? '', leftAt: Date.now(), reason: 'left' });
       // A room that already ended here has settled its key in finish().
-      if (!state.terminal) forgetToken(state.roomId); }
+      if (!silently && !state.terminal) forgetToken(state.roomId); }
     teardown(true);
   };
   const reset = () => { teardown(true); options.setError(null); options.setClosedReason(null); };

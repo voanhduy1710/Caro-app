@@ -47,7 +47,8 @@ import {
   snapshot,
 } from './roomEngine';
 import { claimLostHost, endLocally } from './hostLossClaim';
-import { leavingCountsAsLoss } from './leavingRule';
+import { leavingNow } from './leavingRule';
+import type { Leaving } from './leavingRule';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
 import { createConnectionWatch, reachesServer } from './ownConnection';
 import { DIAL_MS, redialDue } from './redial';
@@ -639,21 +640,52 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
       return true;
     };
 
-    /** Leaving right now loses the game. With the host out of reach there is nobody to leave. */
-    const leavingLoses = () => !r.terminal && r.hostLostSince === null && leavingCountsAsLoss(r.mirror, r.memberId);
+    /** What leaving does right now (leavingRule.ts). */
+    const leaving = (): Leaving => {
+      if (r.terminal) return 'free';
+      const sinceState = performance.now() - r.fullStateAt;
+      return leavingNow(r.mirror, r.memberId, {
+        hostLostMs: r.hostLostSince === null ? null : Date.now() - r.hostLostSince - r.hostLostHeldMs,
+        graceMsLeft: (member) => (member.graceMsLeft === null ? null : member.graceMsLeft - sinceState),
+      });
+    };
     /**
-     * `told` is what the player was shown before they agreed. If they were told
-     * it is free and it has become a loss since, they are asked again instead.
+     * `told` says whether the player was shown that it is a loss before they
+     * agreed. Anything but a clear yes, and they are asked again instead.
      */
     const agreedTo = (loses: boolean, told?: boolean) => {
-      if (!loses || told !== false) return true;
+      if (!loses || told === true) return true;
       notice(t('room.leave.countsNow'));
       return false;
+    };
+    /** The other player only dropped out for now: the seat stays theirs and the game stays on the board. */
+    const heldForTheAbsent = () => {
+      if (!['away', 'claims', 'hostAway'].includes(leaving())) return false;
+      notice(t('room.leave.claimFirst'));
+      return true;
+    };
+
+    /** The win a player waited two minutes for is theirs, also when they leave without pressing the button. */
+    const claimBeforeLeaving = () => {
+      const room = r.mirror;
+      const seat = room ? seatOf(room, r.memberId) : null;
+      if (!room || !seat) return;
+      if (r.hostLostSince !== null) {
+        if (!claimLostHostWin()) return;
+      } else {
+        if (!actions.claimDisconnectWin()) return;
+        // The host answers after this page has left, so a member ends its own copy.
+        if (r.role === 'member') setMirror(endLocally(room, seat, 'disconnected', Date.now()));
+      }
+      if (r.mirror?.phase !== 'ended') return;
+      ratings.processResults();
+      notice(t('room.leave.claimed'));
     };
 
     /** False when the player stays because the rule changed under their dialog. */
     const leaveRoom = (told?: boolean): boolean => {
-      const loses = leavingLoses();
+      const now = leaving();
+      const loses = now === 'loses';
       if (!agreedTo(loses, told)) return false;
       const room = r.mirror;
       const game = room?.game;
@@ -667,12 +699,14 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
         }
         ratings.processResults();
       }
-      lifecycle.leaveRoom();
+      if (now === 'claims') claimBeforeLeaving();
+      lifecycle.leaveRoom(now === 'away' || now === 'hostAway');
       return true;
     };
 
     const becomeViewer = (told?: boolean): boolean => {
-      const loses = leavingLoses();
+      if (heldForTheAbsent()) return false;
+      const loses = leaving() === 'loses';
       if (!agreedTo(loses, told)) return false;
       if (loses) actions.resign();
       return actions.becomeViewer();
@@ -683,18 +717,19 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
       const seat = r.mirror ? seatOf(r.mirror, r.memberId) : null;
       return !!memberId && (seat === 'X' || seat === 'O') && r.mirror?.seats[otherSeat(seat)] === memberId;
     };
-    const kickMember = (memberId: string, told?: boolean): boolean => {
-      const loses = r.role === 'host' && opponentIs(memberId) && leavingLoses();
+    /** Before the host sends `memberId` out. False: not now, and the host has been told why. */
+    const settledFor = (memberId: string | null | undefined, told?: boolean): boolean => {
+      if (r.role !== 'host' || !opponentIs(memberId)) return true;
+      if (heldForTheAbsent()) return false;
+      const loses = leaving() === 'loses';
       if (!agreedTo(loses, told)) return false;
       if (loses) actions.resign();
-      return actions.kickMember(memberId);
+      return true;
     };
-    const clearSeat = (seat: Seat, told?: boolean): boolean => {
-      const loses = r.role === 'host' && opponentIs(r.mirror?.seats[seat]) && leavingLoses();
-      if (!agreedTo(loses, told)) return false;
-      if (loses) actions.resign();
-      return actions.clearSeat(seat);
-    };
+    const kickMember = (memberId: string, told?: boolean): boolean =>
+      settledFor(memberId, told) && actions.kickMember(memberId);
+    const clearSeat = (seat: Seat, told?: boolean): boolean =>
+      settledFor(r.mirror?.seats[seat], told) && actions.clearSeat(seat);
 
     /** The host just lost this game by leaving it or by sending me out. */
     const wonByTheirLeaving = () => {
@@ -735,6 +770,7 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
       actions: { ...actions, becomeViewer, kickMember, clearSeat },
       refreshIdentity,
       claimLostHostWin,
+      leaving,
        createRoom: lifecycle.createRoom,
        joinRoom: lifecycle.joinRoom,
        leaveRoom,
@@ -787,6 +823,8 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
   }, [needsFrames]);
 
   const mySeat = state && memberId ? seatOf(state, memberId) : null;
+  // Asked again on every frame: with the other player away it changes with time alone.
+  const leaving = core.leaving();
 
   const {
     clocksNow,
@@ -843,7 +881,8 @@ export const useRoom = (user: RoomUser | null, handlers: RoomHandlers = {}) => {
     hostGraceSecondsLeft,
     hostClaimSecondsLeft,
     ownOffline,
-    leaveCounts: status === 'connected' && leavingCountsAsLoss(state, memberId),
+    leaving,
+    leaveCounts: leaving === 'loses',
     hostNow,
     countdownSecondsLeft,
     teaseNotice: tease,

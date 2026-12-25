@@ -40,6 +40,7 @@ const SHEET_NOTICES: Array<[RegExp, string]> = [
   [/not connected/i, 'Mất kết nối. Đang thử kết nối lại…'],
   [/message is too long/i, 'Nhận xét quá dài'],
   [/image is too large/i, 'Hình ảnh quá lớn'],
+  [/claimed the win|đã nhận thắng/i, 'Đã lưu thay đổi'],
   [/slow down|give it|give the viewers/i, 'Vui lòng thử lại sau giây lát'],
 ];
 

@@ -61,7 +61,7 @@
 - **Các cấp bậc có huy hiệu**: Cardboard, Plastic, Stone, Wood, Bronze, Silver, Gold, Diamond, Platinum, Uranium, Master và Grand Master, hiển thị trên thanh điều hướng, hồ sơ và bảng xếp hạng
 - **Bảng xếp hạng** kèm hướng dẫn cấp bậc giải thích từng bậc
 - **Lịch sử trận đấu** và hồ sơ với thống kê cùng lựa chọn avatar
-- **Rời ván là thua**: khi bàn cờ của ván tính điểm đã có 9 quân, rời ván, nhường ghế hoặc (với chủ phòng) mời đối thủ ra đều tính là thua; trước đó, hoặc khi đối thủ đang vắng mặt, rời đi không sao
+- **Rời ván là thua**: khi bàn cờ của ván tính điểm đã có 9 quân, rời ván, nhường ghế hoặc (với chủ phòng) mời đối thủ ra đều tính là thua; trước đó, rời đi không sao. Khi đối thủ đang vắng mặt, hãy nhận thắng sau hai phút: nếu bạn rời đi khi chưa nhận, họ có thể quay lại và nhận thắng, và trong lúc đó chủ phòng không thể mời họ ra
 - **Giới hạn mỗi ngày với một đối thủ**: tối đa 10 ván tính điểm và 60 điểm kiếm được giữa hai người chơi mỗi ngày (giờ UTC). Khi một người đã kiếm đủ 60 điểm, cả hai không được cộng hay trừ điểm khi gặp nhau cho đến ngày hôm sau
 - **Kết quả chống gian lận**: kết quả có lợi cho người báo cáo được giữ dưới dạng khiếu nại (claim), chỉ được ghi nhận sau mười phút nếu không bị phản đối, và chỉ khi cả hai người chơi đều có vé chỗ ngồi (seat ticket) cho ván đấu
 

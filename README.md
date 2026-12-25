@@ -59,7 +59,7 @@ A real-time **Caro (Gomoku / Five-in-a-Row)** web application built with **React
 - **Rank tiers with badges**: Cardboard, Plastic, Stone, Wood, Bronze, Silver, Gold, Diamond, Platinum, Uranium, Master and Grand Master, shown in the navbar, profiles and leaderboard
 - **Leaderboard** with a rank guide that explains each tier
 - **Match history** and a profile with stats and avatar selection
-- **Leaving counts**: once 9 stones are on the board of a ranked game, leaving it, giving up the seat or (as the host) removing the other player is a loss; before that, and while the other player is away, leaving is free
+- **Leaving counts**: once 9 stones are on the board of a ranked game, leaving it, giving up the seat or (as the host) removing the other player is a loss; before that leaving is free. While the other player is away, claim the win after two minutes: if you leave without it they can come back and claim it, and until then the host cannot remove them
 - **Daily limit per opponent**: at most 10 rated games and 60 points gained between the same two players per day (UTC). When one of them has gained 60, neither gains or loses points against the other until the next day
 - **Tamper-resistant results**: a result that favours the reporting player is held as a claim, recorded after ten minutes unless disputed, and only if both players held a seat ticket for the game
 
