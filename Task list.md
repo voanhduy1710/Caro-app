@@ -1,5 +1,22 @@
 # Task list
 
+## 2026-12-25 — repairs from the review (branch fix/review-1225, not pushed, not deployed)
+- ⚠️ 0. Open for every point below: type check since point 9, lint, full tests, build, two-browser simulation of points 7-9 and 11, and a look at the changed screens (normal and 320 px, light and dark). Paused because the PC was short of memory
+- ✅ 1. Old default password value removed from this file, the plan and the auth rules test (git history not rewritten)
+- ⚠️ 2. Local test server never hands out .mcp.json: line added in vite.config.ts, not yet tried with a running server
+- ✅ 3. Home: title 860 px webp and logo 128 px instead of 1.1 and 1.6 MB pictures; compared side by side
+- ✅ 4. A ranked game reopened in a new tab or after a refresh still counts: own moves kept in localStorage per game and member (ratingCheck tests)
+- ✅ 5. Late result: the host's final clock is sent, so both reports agree (tests)
+- ✅ 6. A new login is taken over between games, never during one (roomEngine.identity tests)
+- ✅ 7. Slow reconnects to the host are no longer cut off after 2 s (simulation: 0.9 to 7 s connections all come back)
+- ✅ 8. Time without your own internet does not count towards claiming a win (tests + simulation: the offline side can no longer claim, the online side still can)
+- ⚠️ 9. Seat tickets: time limit, stop at a final refusal, notice during the game, one more try at the end (tests; simulation open)
+- ⚠️ 10. Owner decision: leaving a ranked game is a loss from the 9th stone on; lobby and every leave dialog say so (tests; simulation and screens open)
+- ⚠️ 11. Owner decision: at 60 points gained in a day between two players, no gain and no loss for both: submit-match + migration 20261225000100 (tests; SQL not yet run in a database; neither is live)
+- ✅ 12. A failed profile read no longer shows a new player with 1200 points; it is asked again until it works (tests)
+- ✅ 13. History: a game older than the server's page is no longer called unconfirmed; 50 instead of 20 online games (tests)
+- ❌ 14. Not done: "I am here" sign to the server for a host whose browser is gone (second step of review problem 2)
+
 ## 2026-12-23 — bigger message reactions
 - ✅ 1. Make the reaction in message bigger: emoji 14px box -> 22px tall (wide ones like Party were only 7px tall), pill and react button 20 -> 28px, count 10 -> 13px, thumb 11 -> 16px; short bubbles widen to fit the pill, so it is no longer cut off. Default and Orca style, light and dark, 320px and 1440px, match chat and chat room checked in a local browser with guests. tsc, build, vitest 423 passed (1 skipped), no new oxlint warnings. Committed on branch cntt-atino/bigger-message-reactions; not pushed, not deployed (waiting for the owner)
 
