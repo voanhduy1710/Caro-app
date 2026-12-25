@@ -6,6 +6,7 @@ import type { RoomSettings } from '../settings/types';
 import { createRoom as createEngineRoom, restore } from './roomEngine';
 import type { EngineState, HostSnapshot, RoomState } from './roomEngine';
 import { PROTOCOL_VERSION, parseRoomCode } from './protocol';
+import { redialDue } from './redial';
 import type { ClosedReason, CreateRoomInput } from './useRoomTypes';
 import { beatHostAlive, closeConn, endHostAlive, HOST_ALIVE_STALE_WAIT_MS, forgetHostBackup, forgetToken, hostLiveElsewhere, loadIceServers, peerOptions, profileClaim, randomCode, readHostBackup, readJson, readToken, removeKey, send, setUrlRoom, TAB_ID, writeJson, writeLastRoom } from './useRoomUtilities';
 import type { SavedSession } from './useRoomUtilities';
@@ -15,7 +16,7 @@ interface RoomLifecycleState {
   conns: Map<string, DataConnection>; connMember: Map<DataConnection, string>; pending: Map<DataConnection, number>;
   hostConn: DataConnection | null; memberId: string | null; token: string | null; welcomed: boolean; terminal: boolean;
   mirror: RoomState | null; hostLostSince: number | null; peerAttempt: number; retryTimer: ReturnType<typeof setTimeout> | null;
-  loop: ReturnType<typeof setInterval> | null; idRetryUntil: number; connectAttempts: number; joinStartedAt: number; lastRetryAt: number;
+  loop: ReturnType<typeof setInterval> | null; idRetryUntil: number; connectAttempts: number; dialling: boolean; joinStartedAt: number; lastRetryAt: number;
 }
 
 interface Options {
@@ -48,7 +49,7 @@ export const createRoomLifecycle = (options: Options) => {
   const startLoop = (fn: () => void, ms: number) => { if (state.loop) clearInterval(state.loop); state.loop = setInterval(fn, ms); };
   const backoff = () => peerReconnectDelaysMs[Math.min(state.peerAttempt, peerReconnectDelaysMs.length - 1)];
   const teardown = (clearUi: boolean) => {
-    stopTimers(); dropPeer(); state.conns.clear(); state.connMember.clear(); state.pending.clear(); state.hostConn = null; state.engine = null; state.role = null; state.roomId = null; state.memberId = null; state.token = null; state.welcomed = false; state.terminal = false; state.hostLostSince = null; state.mirror = null; state.peerAttempt = 0;
+    stopTimers(); dropPeer(); state.conns.clear(); state.connMember.clear(); state.pending.clear(); state.hostConn = null; state.engine = null; state.role = null; state.roomId = null; state.memberId = null; state.token = null; state.welcomed = false; state.terminal = false; state.hostLostSince = null; state.mirror = null; state.peerAttempt = 0; state.dialling = false;
     removeKey(sessionStorage, sessionKey);
     if (!clearUi) return;
     setUrlRoom(null); options.setStatus('idle'); options.setRoomId(null); options.setIsHost(false); options.setMemberId(null); options.setState(null); options.setChatMessages([]); options.setChatSeen({}); options.setPendingMove(null); options.setHostLostSince(null); options.setTease(null); options.setSeatOpened(null);
@@ -202,7 +203,7 @@ export const createRoomLifecycle = (options: Options) => {
       if (state.peer !== peer || state.terminal) return;
       const type = (error as { type?: string }).type ?? '';
       if (type === 'peer-unavailable') {
-        if (state.welcomed || state.token) { options.startHostLost(); return; }
+        if (state.welcomed || state.token) { state.dialling = false; options.startHostLost(); return; }
         // The host may be reloading: keep knocking for a little while first.
         if (Date.now() - state.joinStartedAt < options.joinNotFoundGraceMs) { state.lastRetryAt = Date.now() - options.joinRetryMs + 2_000; return; }
         finish('not_found', `Room ${code} is not open. Check the code with your friend, or ask them to create the room again.`); return;
@@ -231,13 +232,16 @@ export const createRoomLifecycle = (options: Options) => {
 
   /**
    * The network came back, or the page came back to the foreground (phones
-   * freeze background tabs). Skip the backoff and reconnect now.
+   * freeze background tabs). Skip the backoff and reconnect now. A new network
+   * means a running try is on the old one and is dropped; merely looking at the
+   * page again must not cut it off.
    */
-  const nudge = () => {
+  const nudge = (newNetwork: boolean) => {
     const peer = state.peer;
     if (!state.role || state.terminal) return;
     state.peerAttempt = 0;
     if (peer && !peer.destroyed && peer.disconnected) { try { peer.reconnect(); } catch { /* the next event retries */ } return; }
+    if (state.dialling && !newNetwork && !redialDue(Date.now(), state.lastRetryAt, true)) return;
     if (state.role === 'member' && (state.hostLostSince !== null || !state.hostConn?.open)) options.connectToHost();
   };
 

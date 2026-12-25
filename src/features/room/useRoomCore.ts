@@ -44,6 +44,7 @@ import {
 } from './roomEngine';
 import { claimLostHost } from './hostLossClaim';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
+import { DIAL_MS, redialDue } from './redial';
 import { createRoomActions } from './useRoomActions';
 import { createRoomHost } from './useRoomHost';
 import { createRoomLifecycle } from './useRoomLifecycle';
@@ -93,12 +94,11 @@ const ID_RETRY_MS = 2_000;
 const ID_RETRY_WINDOW_MS = 90_000;
 /** Four missed host pings in a row mean the host is gone. */
 const HOST_SILENT_MS = 4 * PING_INTERVAL_MS;
-const HOST_RETRY_MS = 2_000;
 /** A lost host is waited for as long as it would hold a dropped player's seat. */
 const HOST_LOST_GIVE_UP_MS = GRACE_MS;
 const PEER_RECONNECT_DELAYS_MS = [1_000, 2_000, 4_000, 8_000];
 /** A first join that has not been welcomed retries this often, then gives up. */
-const JOIN_RETRY_MS = 8_000;
+const JOIN_RETRY_MS = DIAL_MS;
 const JOIN_GIVE_UP_MS = 30_000;
 /** A fresh join to a room that is not there keeps trying this long, in case its host is reloading. */
 const JOIN_NOT_FOUND_GRACE_MS = 15_000;
@@ -156,6 +156,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       hostLostSince: null as number | null,
       lastRetryAt: 0,
       connectAttempts: 0,
+      /** A try to reach the host is running: not answered by a WELCOME yet, and not failed. */
+      dialling: false,
       /** The login uid a profile refresh was last tried for, so a host that keeps the old one is not asked again and again. */
       identityAttemptUid: null as string | null,
       joinStartedAt: 0,
@@ -283,7 +285,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       if (r.hostLostSince === null) return;
       if (now - r.hostLostSince > HOST_LOST_GIVE_UP_MS) {
         finish('host_lost', t('room.n.hostLost'));
-      } else if (now - r.lastRetryAt >= HOST_RETRY_MS) {
+      } else if (redialDue(now, r.lastRetryAt, r.dialling)) {
         r.lastRetryAt = now;
         connectToHost();
       }
@@ -293,6 +295,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       if (r.hostLostSince !== null || r.terminal) return;
       r.hostLostSince = Date.now();
       r.lastRetryAt = Date.now();
+      r.dialling = false;
       setHostLostSince(r.hostLostSince);
       setStatus('host_lost');
       setPendingMove(null);
@@ -332,6 +335,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       // the loop dials again on its next turn.
       if (!conn) return;
       r.hostConn = conn;
+      r.dialling = true;
       conn.on('open', () => {
         if (r.hostConn !== conn) return;
         r.lastHeard = Date.now();
@@ -344,6 +348,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
 
     const onHostConnGone = (conn: DataConnection) => {
       if (conn !== r.hostConn || r.terminal || r.role !== 'member') return;
+      r.dialling = false;
       startHostLost();
     };
 
@@ -414,6 +419,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
           const p = message.payload;
           if (!isRoomState(p.state) || typeof p.memberId !== 'string' || typeof p.token !== 'string') return;
           r.welcomed = true;
+          r.dialling = false;
           r.memberId = p.memberId;
           r.token = p.token;
           r.hostLostSince = null;
@@ -650,14 +656,15 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
 
   useEffect(() => {
     const onVisible = () => {
-      if (document.visibilityState === 'visible') core.nudge();
+      if (document.visibilityState === 'visible') core.nudge(false);
     };
     window.addEventListener('pagehide', core.onPageHide);
-    window.addEventListener('online', core.nudge);
+    const onOnline = () => core.nudge(true);
+    window.addEventListener('online', onOnline);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
       window.removeEventListener('pagehide', core.onPageHide);
-      window.removeEventListener('online', core.nudge);
+      window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
       core.dispose();
     };
