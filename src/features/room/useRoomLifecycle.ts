@@ -56,7 +56,10 @@ export const createRoomLifecycle = (options: Options) => {
   };
   const finish = (reason: ClosedReason | null, message: string) => {
     const wasHost = state.role === 'host'; const code = state.roomId; state.terminal = true; stopTimers(); dropPeer(); state.hostConn = null; removeKey(sessionStorage, sessionKey); // id_taken means another tab is hosting this room: its backup is not ours to delete.
-    if (wasHost && reason !== 'id_taken') { removeKey(sessionStorage, snapshotKey); forgetHostBackup(code); } forgetToken(code); setUrlRoom(null);
+    if (wasHost && reason !== 'id_taken') { removeKey(sessionStorage, snapshotKey); forgetHostBackup(code); }
+    // Every tab of this browser shares the return key: the tab that took over needs it for its next refresh.
+    if (reason !== 'superseded') forgetToken(code);
+    setUrlRoom(null);
     options.setStatus(reason ? 'closed' : 'error'); options.setClosedReason(reason); options.setError(message); options.setHostLostSince(null); options.setPendingMove(null);
   };
   const stopAfterLocalClaim = () => {
@@ -247,7 +250,9 @@ export const createRoomLifecycle = (options: Options) => {
 
   const leaveRoom = () => {
     if (state.role === 'host' && state.engine) { const room = state.engine.room; const closed = { v: PROTOCOL_VERSION, type: 'ROOM_CLOSED' as const, payload: { reason: 'host_left' as const, hostName: room.members[0].profile.name } }; for (const connection of state.conns.values()) { send(connection, closed); closeConn(connection); } roomDiscoveryManager.stopHostingRoom(room.roomId); removeKey(sessionStorage, snapshotKey); forgetHostBackup(room.roomId); }
-    else if (state.role === 'member') { if (state.welcomed && state.hostConn?.open) { send(state.hostConn, { v: PROTOCOL_VERSION, type: 'LEAVE_ROOM', payload: {} }); closeConn(state.hostConn); } if (state.welcomed && state.roomId) writeLastRoom({ roomId: state.roomId, hostName: state.mirror?.members[0]?.profile.name ?? '', leftAt: Date.now(), reason: 'left' }); forgetToken(state.roomId); }
+    else if (state.role === 'member') { if (state.welcomed && state.hostConn?.open) { send(state.hostConn, { v: PROTOCOL_VERSION, type: 'LEAVE_ROOM', payload: {} }); closeConn(state.hostConn); } if (state.welcomed && state.roomId) writeLastRoom({ roomId: state.roomId, hostName: state.mirror?.members[0]?.profile.name ?? '', leftAt: Date.now(), reason: 'left' });
+      // A room that already ended here has settled its key in finish().
+      if (!state.terminal) forgetToken(state.roomId); }
     teardown(true);
   };
   const reset = () => { teardown(true); options.setError(null); options.setClosedReason(null); };
