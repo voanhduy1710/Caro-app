@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { supabase, isSupabaseConfigured } from '../../config/supabase';
 import { getAvatarPublicUrl, getChampionIdForSeed } from '../avatar/avatarService';
+import { loadUntilDone } from './profileRetry';
 import { fetchOrCreateProfile } from './profileService';
 import {
   DISPLAY_NAME_MAX_LENGTH,
@@ -145,14 +146,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         // a signed-in profile back after a sign-out that came later.
         const stale = () => disposed || run !== latest;
         if (stale()) return;
-        try {
-          const next = authUser ? await fetchOrCreateProfile(authUser) : getInitialGuest();
-          if (!stale()) setUser(next);
-        } catch (error) {
-          console.warn('Failed to load the signed-in profile:', error);
-        } finally {
-          if (!stale()) setLoading(false);
-        }
+        // Until the real profile is there, whoever is shown stays: a failed
+        // read must never turn a player into a new one with 1200 points.
+        const next = authUser ? await loadUntilDone(() => fetchOrCreateProfile(authUser), stale) : getInitialGuest();
+        if (stale() || !next) return;
+        setUser(next);
+        setLoading(false);
       }, 0);
     });
 
@@ -303,9 +302,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         });
 
         if (!error && data?.user) {
-          const profile = await fetchOrCreateProfile(data.user);
-          setUser(profile);
           setAuthError(null);
+          try {
+            setUser(await fetchOrCreateProfile(data.user));
+          } catch (err) {
+            // Signed in all the same. The auth listener above has the same
+            // session and keeps asking for the profile.
+            console.warn('Signed in, but the profile is not loaded yet:', err);
+          }
           return true;
         }
         setAuthError(error?.message === 'Invalid login credentials'
