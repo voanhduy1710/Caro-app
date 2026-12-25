@@ -28,6 +28,7 @@ import { DOUBLE_DOWN_ANSWER_MOVES, DOUBLE_DOWN_BONUS, MAX_MEMBERS, SEATS, active
 import type { Member } from './roomEngine';
 import type { ChatMessage } from '../webrtc/types';
 import { describeRating } from './roomRating';
+import { LEAVE_COUNTS_FROM_MOVES } from './leavingRule';
 import { isRatedGame } from './roomAccount';
 import type { SeatNotice } from './seatTickets';
 import type { StringKey } from '../i18n/strings';
@@ -41,6 +42,9 @@ const SEAT_NOTICES: Record<SeatNotice, StringKey> = {
   login: 'room.rate.otherLoginNow',
 };
 
+/** The leaving rule in the words of the Spreadsheet disguise: "trash" is its name for resigning. */
+const SHEET_LOSS = 'Lúc này, thao tác này được ghi nhận giống như chuyển tệp vào thùng rác.';
+
 const formatReconnectTime = (seconds: number | null | undefined) => {
   if (seconds === null || seconds === undefined) return '';
   if (seconds < 60) return `${seconds}s`;
@@ -48,7 +52,7 @@ const formatReconnectTime = (seconds: number | null | undefined) => {
   return minutes < 60 ? `${minutes}m` : `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
 };
 
-export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules, onViewMyProfile, onViewProfile, exitRef }) => {
+export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules, onViewMyProfile, onViewProfile, exitRef, exitKeepsGame = false }) => {
   const t = useT();
   const isDesktop = useIsDesktop();
   const isOrca = useIsOrca();
@@ -130,10 +134,16 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
 
   /* ------------------------------ flows ------------------------------ */
 
-  const leaveNow = useCallback(() => room.leaveRoom(), [room]);
+  // Leaving a ranked game past its first moves loses it (leavingRule.ts). Every
+  // dialog below says so, or says from when, and hands on what it said: if
+  // that has changed when the player agrees, the room asks again.
+  const { leaveCounts } = room;
+  const leaveNow = useCallback(() => { room.leaveRoom(leaveCounts); }, [room, leaveCounts]);
+  const ruleHint = s && game && phase !== 'ended' && isRatedGame(s) ? ` ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}` : '';
 
   const requestExit = useCallback(() => {
-    if (!s) {
+    // On a paired phone this only ends the pairing; the computer plays on.
+    if (!s || exitKeepsGame) {
       leaveNow();
       return;
     }
@@ -145,12 +155,14 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       }
       setConfirmSpec({
         title: t('room.confirm.closeTitle'),
-        body: t(game ? 'room.confirm.closeBodyGame' : 'room.confirm.closeBody', { others }),
-        confirmLabel: t('room.confirm.closeConfirm'),
+        body: leaveCounts
+          ? `${t('room.confirm.closeBody', { others })} ${t('room.leave.losesNow')}`
+          : t(game && phase !== 'ended' ? 'room.confirm.closeBodyGame' : 'room.confirm.closeBody', { others }) + ruleHint,
+        confirmLabel: t(leaveCounts ? 'room.leave.confirm' : 'room.confirm.closeConfirm'),
         cancelLabel: t('room.confirm.stay'),
         sheet: {
           title: 'Xóa tệp này?',
-          body: 'Mọi người đang mở tệp sẽ mất quyền truy cập.',
+          body: leaveCounts ? `Mọi người đang mở tệp sẽ mất quyền truy cập. ${SHEET_LOSS}` : 'Mọi người đang mở tệp sẽ mất quyền truy cập.',
           confirmLabel: 'Xóa',
           cancelLabel: 'Hủy',
         },
@@ -162,12 +174,12 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
     if (mySeat && (phase === 'opening' || phase === 'playing' || phase === 'paused' || phase === 'countdown')) {
       setConfirmSpec({
         title: t('room.confirm.leaveTitle'),
-        body: t('room.confirm.leaveBody'),
-        confirmLabel: t('room.confirm.leaveConfirm'),
+        body: leaveCounts ? t('room.leave.losesNow') : t('room.confirm.leaveBody') + ruleHint,
+        confirmLabel: t(leaveCounts ? 'room.leave.confirm' : 'room.confirm.leaveConfirm'),
         cancelLabel: t('room.confirm.stay'),
         sheet: {
           title: 'Đóng tệp?',
-          body: 'Bạn có thể mở lại tệp này sau với quyền xem.',
+          body: leaveCounts ? SHEET_LOSS : 'Bạn có thể mở lại tệp này sau với quyền xem.',
           confirmLabel: 'Đóng',
           cancelLabel: 'Hủy',
         },
@@ -177,7 +189,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       return;
     }
     leaveNow();
-  }, [s, room.isHost, game, mySeat, phase, leaveNow, t]);
+  }, [s, room.isHost, game, mySeat, phase, leaveNow, leaveCounts, ruleHint, exitKeepsGame, t]);
 
   useEffect(() => {
     exitRef.current = requestExit;
@@ -189,21 +201,47 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
   const requestKick = (member: Member) => {
     const seated = s ? SEATS.some((seat) => s.seats[seat] === member.id) : false;
     const midGame = phase === 'opening' || phase === 'playing' || phase === 'paused';
+    const loses = leaveCounts && seated && member.id !== me;
     setConfirmSpec({
       title: t('room.confirm.kickTitle', { name: member.profile.name }),
-      body: seated && midGame
-        ? t('room.confirm.kickBodySeated')
+      body: loses
+        ? t('room.leave.kickLoses')
+        : seated && midGame
+        ? t('room.confirm.kickBodySeated') + (mySeat ? ruleHint : '')
         : t('room.confirm.kickBody'),
-      confirmLabel: t('room.confirm.kick'),
+      confirmLabel: t(loses ? 'room.leave.kickConfirm' : 'room.confirm.kick'),
       cancelLabel: t('common.cancel'),
       sheet: {
         title: `Xóa quyền truy cập của ${member.profile.name}?`,
-        body: 'Người này sẽ không thể mở tệp nữa cho đến khi được chia sẻ lại.',
+        body: loses ? `Người này sẽ không thể mở tệp nữa. ${SHEET_LOSS}` : 'Người này sẽ không thể mở tệp nữa cho đến khi được chia sẻ lại.',
         confirmLabel: 'Xóa quyền truy cập',
         cancelLabel: 'Hủy',
       },
       tone: 'danger',
-      onConfirm: () => room.kickMember(member.id),
+      onConfirm: () => room.kickMember(member.id, loses),
+    });
+  };
+
+  // Emptying the other player's seat is asked about only when it costs the game.
+  const requestClearSeat = (seat: Seat) => {
+    if (!leaveCounts || seat === mySeat) {
+      room.clearSeat(seat, false);
+      return;
+    }
+    const name = occupantOf(seat)?.profile.name ?? t('room.theOpponent');
+    setConfirmSpec({
+      title: t('room.confirm.clearTitle', { name }),
+      body: t('room.leave.kickLoses'),
+      confirmLabel: t('room.leave.kickConfirm'),
+      cancelLabel: t('common.cancel'),
+      sheet: {
+        title: `Xóa quyền chỉnh sửa của ${name}?`,
+        body: SHEET_LOSS,
+        confirmLabel: 'Xóa quyền chỉnh sửa',
+        cancelLabel: 'Hủy',
+      },
+      tone: 'danger',
+      onConfirm: () => room.clearSeat(seat, true),
     });
   };
 
@@ -211,20 +249,21 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
     if (phase === 'opening' || phase === 'playing' || phase === 'paused' || phase === 'countdown') {
       setConfirmSpec({
         title: t('room.confirm.giveUpTitle'),
-        body: t('room.confirm.giveUpBody'),
-        confirmLabel: t('room.confirm.becomeViewer'),
+        body: leaveCounts ? t('room.leave.losesNow') : t('room.confirm.giveUpBody') + ruleHint,
+        confirmLabel: t(leaveCounts ? 'room.leave.confirm' : 'room.confirm.becomeViewer'),
         cancelLabel: t('room.keepPlaying'),
         sheet: {
           title: 'Từ bỏ quyền chỉnh sửa?',
-          body: 'Bạn sẽ chỉ còn quyền xem tệp này.',
+          body: leaveCounts ? `Bạn sẽ chỉ còn quyền xem tệp này. ${SHEET_LOSS}` : 'Bạn sẽ chỉ còn quyền xem tệp này.',
           confirmLabel: 'Từ bỏ',
           cancelLabel: 'Hủy',
         },
-        onConfirm: () => room.becomeViewer(),
+        tone: leaveCounts ? 'danger' : 'default',
+        onConfirm: () => room.becomeViewer(leaveCounts),
       });
       return;
     }
-    room.becomeViewer();
+    room.becomeViewer(false);
   };
 
   const requestResign = () => {
@@ -399,7 +438,7 @@ export const OnlineRoom: React.FC<OnlineRoomProps> = ({ room, user, onOpenRules,
       capacity={MAX_MEMBERS}
       graceSecondsLeft={room.graceSecondsLeft}
       onPassBaton={mySeat ? requestBecomeViewer : undefined}
-      onClearSeat={room.isHost ? room.clearSeat : undefined}
+      onClearSeat={room.isHost ? requestClearSeat : undefined}
       onKick={room.isHost ? requestKick : undefined}
       onViewProfile={(member) => (member.id === me ? onViewMyProfile() : onViewProfile(memberProfile(member)))}
       onCopyInvite={copyRoomLink}

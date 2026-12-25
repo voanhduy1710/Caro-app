@@ -20,6 +20,7 @@ interface RoomRatingState {
   resultClocks: Map<string, Clocks | null>;
   handled: Set<string>;
   ratedRefreshed: Set<string>;
+  settledHere: Set<string>;
   terminal: boolean;
 }
 
@@ -37,10 +38,14 @@ interface CreateRoomRatingsOptions {
 }
 
 /** submit-match's reasons for keeping a game off the ratings, as a player reads them. */
-const UNRATED_NOTES: Record<string, string> = {
-  pair_daily_limit: 'Recorded without a rating: you have played this opponent rated 10 times today.',
-  pair_gain_cap: 'Recorded without a rating: the daily rating limit against this opponent is reached.',
+const UNRATED_NOTES: Record<string, () => string> = {
+  pair_daily_limit: () => 'Recorded without a rating: you have played this opponent rated 10 times today.',
+  pair_gain_cap: () => t('room.rate.pairCap', { time: nextRatingDay() }),
 };
+
+/** The server counts days in UTC; this is when the next one starts, on this player's clock. */
+const nextRatingDay = (now = new Date()) =>
+  new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const REFUSED_NOTES: Record<string, string> = {
   game_too_short: 'Not rated: the game was too short.',
@@ -164,6 +169,12 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
     }
     const body = buildRatedBody(result, game, state.resultClocks.get(result.gameId) ?? null);
     if (verdict === 'contradicted') body.dispute = true;
+    // Left mid-game: a stone of the other player may have been on its way, and
+    // submit-match refuses two reports that differ. The loser's word is enough.
+    if (state.settledHere.has(result.gameId)) {
+      delete body.moveCount;
+      delete body.durationMs;
+    }
     let outcome: RatedSubmitOutcome = await submitRatedResult(body);
     for (let attempt = 1; outcome.status === 'network' && attempt < 3; attempt += 1) {
       await wait(2000 * attempt);
@@ -195,7 +206,7 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
       }
       case 'duplicate': if (isSubmitter) report(result.gameId, 'saved'); handlersRef.current.onRated?.(); return;
       case 'unrated':
-        setRatingNote(result.gameId, UNRATED_NOTES[outcome.code] ?? 'Recorded without a rating.');
+        setRatingNote(result.gameId, UNRATED_NOTES[outcome.code]?.() ?? 'Recorded without a rating.');
         if (isSubmitter) report(result.gameId, 'skipped', outcome.code);
         handlersRef.current.onRated?.(); return;
       case 'pending_claim': setRatingNote(result.gameId, 'Rating pending: recorded in 10 minutes unless disputed.'); if (isSubmitter) report(result.gameId, 'skipped', 'claim_pending'); return;

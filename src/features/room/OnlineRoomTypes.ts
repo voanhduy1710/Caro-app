@@ -28,6 +28,8 @@ export interface OnlineRoomProps {
   onViewMyProfile: () => void;
   onViewProfile: (profile: UserProfile) => void;
   exitRef: React.MutableRefObject<(() => void) | null>;
+  /** Leaving this view does not leave the game: a paired phone only ends the pairing. */
+  exitKeepsGame?: boolean;
 }
 
 export const memberProfile = (member: Member): UserProfile => ({

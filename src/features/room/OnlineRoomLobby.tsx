@@ -6,6 +6,7 @@ import { formatReconnectDuration } from '../../shared/utils/formatDuration';
 import { useT } from '../i18n/language';
 import { useIsOrca } from '../theme/uiStyle';
 import { OnlineRoomLobbyOrca } from './OnlineRoomLobby.orca';
+import { LEAVE_COUNTS_FROM_MOVES } from './leavingRule';
 import type { Member, RoomState } from './roomEngine';
 import type { Seat } from './protocol';
 import type { RoomApi } from './useRoom';
@@ -138,6 +139,7 @@ const OnlineRoomLobbyDefault: React.FC<OnlineRoomLobbyProps> = ({ room, s, me, i
           </ul>
           <p className="text-xs text-muted">
             {t(s.settings.playerMode === 'oneVsOneVsOne' ? 'room.autoStart3' : 'room.autoStart2')}
+            {s.mode === 'ranked' && s.settings.playerMode !== 'oneVsOneVsOne' && ` ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}`}
           </p>
 
           <div className="space-y-2 rounded-md border border-line bg-surface-2 p-3">

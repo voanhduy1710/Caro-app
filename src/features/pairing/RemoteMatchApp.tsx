@@ -94,7 +94,7 @@ const RemoteSession: React.FC<{ offer: PairOffer; user: UserProfile; onHome: () 
   }, [over]);
 
   const room = useMemo<RoomApi | null>(
-    () => (remote.room ? { ...remote.room, leaveRoom: unpairAndGoHome } : null),
+    () => (remote.room ? { ...remote.room, leaveRoom: () => { unpairAndGoHome(); return true; } } : null),
     [remote.room, unpairAndGoHome],
   );
   const practice = remote.practice
@@ -143,7 +143,7 @@ const RemoteSession: React.FC<{ offer: PairOffer; user: UserProfile; onHome: () 
       )}
       <main className={isOrca ? 'flex min-h-0 w-full flex-1 flex-col overflow-hidden p-0' : 'flex w-full flex-1 flex-col p-0'}>
         {room && (
-          <OnlineRoom room={room} user={user} onOpenRules={() => setRulesOpen(true)} onViewMyProfile={openProfileModal} onViewProfile={setOpponent} exitRef={exitRef} />
+          <OnlineRoom room={room} user={user} onOpenRules={() => setRulesOpen(true)} onViewMyProfile={openProfileModal} onViewProfile={setOpponent} exitRef={exitRef} exitKeepsGame />
         )}
         {practice && <PracticeMatchView {...practice} />}
       </main>

@@ -26,6 +26,7 @@ import type {
   Intent,
   IntentPayloads,
   RoomChatMessage,
+  Seat,
 } from './protocol';
 import {
   applyIntent,
@@ -36,14 +37,17 @@ import {
   GAME_PHASES,
   GRACE_MS,
   holdGrace,
+  latestResult,
   liveClocks,
+  otherSeat,
   pieceAt,
   PING_INTERVAL_MS,
   refreshHostProfile,
   seatOf,
   snapshot,
 } from './roomEngine';
-import { claimLostHost } from './hostLossClaim';
+import { claimLostHost, endLocally } from './hostLossClaim';
+import { leavingCountsAsLoss } from './leavingRule';
 import type { Clocks, EngineState, Game, RoomState } from './roomEngine';
 import { createConnectionWatch, reachesServer } from './ownConnection';
 import { DIAL_MS, redialDue } from './redial';
@@ -183,6 +187,8 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       resultClocks: new Map<string, Clocks | null>(),
       handled: new Set<string>(readHandled()),
       ratedRefreshed: new Set<string>(),
+      /** Games this device ended itself by leaving; it cannot know the host's final move count and clocks. */
+      settledHere: new Set<string>(),
     };
 
     const notice = (text: string) => handlersRef.current.onNotice?.(text);
@@ -553,10 +559,10 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
           return;
         case 'ROOM_CLOSED':
           if (message.payload.reason === 'kicked') {
-            finish('kicked', t('room.n.kicked', { host: message.payload.hostName, roomId: r.roomId ?? '' }));
+            finish('kicked', t(wonByTheirLeaving() ? 'room.n.kickedWin' : 'room.n.kicked', { host: message.payload.hostName, roomId: r.roomId ?? '' }));
             return;
           }
-          finish('host_left', t('room.n.hostLeft', { host: message.payload.hostName }));
+          finish('host_left', t(wonByTheirLeaving() ? 'room.n.hostLeftWin' : 'room.n.hostLeft', { host: message.payload.hostName }));
           return;
         case 'SUPERSEDED':
           finish('superseded', t('room.n.superseded'));
@@ -633,6 +639,72 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
       return true;
     };
 
+    /** Leaving right now loses the game. With the host out of reach there is nobody to leave. */
+    const leavingLoses = () => !r.terminal && r.hostLostSince === null && leavingCountsAsLoss(r.mirror, r.memberId);
+    /**
+     * `told` is what the player was shown before they agreed. If they were told
+     * it is free and it has become a loss since, they are asked again instead.
+     */
+    const agreedTo = (loses: boolean, told?: boolean) => {
+      if (!loses || told !== false) return true;
+      notice(t('room.leave.countsNow'));
+      return false;
+    };
+
+    /** False when the player stays because the rule changed under their dialog. */
+    const leaveRoom = (told?: boolean): boolean => {
+      const loses = leavingLoses();
+      if (!agreedTo(loses, told)) return false;
+      const room = r.mirror;
+      const game = room?.game;
+      const seat = room ? seatOf(room, r.memberId) : null;
+      if (loses && room && game && seat) {
+        actions.resign();
+        // The host answers after this page has left, so a member ends its own copy.
+        if (r.role === 'member') {
+          r.settledHere.add(game.id);
+          setMirror(endLocally(room, otherSeat(seat), 'resigned', Date.now()));
+        }
+        ratings.processResults();
+      }
+      lifecycle.leaveRoom();
+      return true;
+    };
+
+    const becomeViewer = (told?: boolean): boolean => {
+      const loses = leavingLoses();
+      if (!agreedTo(loses, told)) return false;
+      if (loses) actions.resign();
+      return actions.becomeViewer();
+    };
+
+    /** Sending the opponent away is the host's way of leaving the game, so it costs the same. */
+    const opponentIs = (memberId: string | null | undefined) => {
+      const seat = r.mirror ? seatOf(r.mirror, r.memberId) : null;
+      return !!memberId && (seat === 'X' || seat === 'O') && r.mirror?.seats[otherSeat(seat)] === memberId;
+    };
+    const kickMember = (memberId: string, told?: boolean): boolean => {
+      const loses = r.role === 'host' && opponentIs(memberId) && leavingLoses();
+      if (!agreedTo(loses, told)) return false;
+      if (loses) actions.resign();
+      return actions.kickMember(memberId);
+    };
+    const clearSeat = (seat: Seat, told?: boolean): boolean => {
+      const loses = r.role === 'host' && opponentIs(r.mirror?.seats[seat]) && leavingLoses();
+      if (!agreedTo(loses, told)) return false;
+      if (loses) actions.resign();
+      return actions.clearSeat(seat);
+    };
+
+    /** The host just lost this game by leaving it or by sending me out. */
+    const wonByTheirLeaving = () => {
+      const room = r.mirror;
+      const result = room?.phase === 'ended' ? latestResult(room) : null;
+      return !!room && !!result && result.reason === 'resigned' && result.winner !== 'DRAW' &&
+        result.players[result.winner].memberId === r.memberId &&
+        room.sentAt - result.endedAt < 1_000 && performance.now() - r.fullStateAt < 3_000;
+    };
+
     /**
      * The browser's login changed after this player joined (another tab signed
      * in as someone else, the session expired). Between games, the host updates
@@ -660,12 +732,12 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
 
     return {
       r,
-      actions,
+      actions: { ...actions, becomeViewer, kickMember, clearSeat },
       refreshIdentity,
       claimLostHostWin,
        createRoom: lifecycle.createRoom,
        joinRoom: lifecycle.joinRoom,
-       leaveRoom: lifecycle.leaveRoom,
+       leaveRoom,
        reset: lifecycle.reset,
        resumeFromUrl: lifecycle.resumeFromUrl,
        processResults: ratings.processResults,
@@ -771,6 +843,7 @@ export const useRoom = (user: UserProfile | null, handlers: RoomHandlers = {}) =
     hostGraceSecondsLeft,
     hostClaimSecondsLeft,
     ownOffline,
+    leaveCounts: status === 'connected' && leavingCountsAsLoss(state, memberId),
     hostNow,
     countdownSecondsLeft,
     teaseNotice: tease,

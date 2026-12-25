@@ -13,6 +13,7 @@ import { formatReconnectDuration } from '../../shared/utils/formatDuration';
 import { DEFAULT_ELO } from '../../shared/constants';
 import { useIsDesktop } from '../../shared/hooks/useMediaQuery';
 import { useT } from '../i18n/language';
+import { LEAVE_COUNTS_FROM_MOVES } from './leavingRule';
 import { PairingContext } from '../pairing/PairingContext';
 import { useTheme } from '../theme/ThemeContext';
 import { pieceColor } from '../theme/types';
@@ -248,6 +249,7 @@ export const OnlineRoomLobbyOrca: React.FC<OnlineRoomLobbyProps> = ({
         <div className="border-t border-line bg-sidebar px-4 py-2.5">
           <p className="text-xs text-muted">
             {t(s.settings.playerMode === 'oneVsOneVsOne' ? 'room.autoStart3' : 'room.autoStart2')}
+            {s.mode === 'ranked' && s.settings.playerMode !== 'oneVsOneVsOne' && ` ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}`}
           </p>
         </div>
       </div>

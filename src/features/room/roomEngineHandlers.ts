@@ -414,7 +414,9 @@ export const handleRematchAnswer = (d: EngineState, m: Member, p: IntentPayloads
 export const handleResign = (d: EngineState, m: Member, p: IntentPayloads['RESIGN'], ctx: Ctx): void => {
   const { room } = d;
   const game = room.game;
-  if (room.phase !== 'playing' || !game) return reject(ctx, m.id, 'RESIGN', 'not_playing');
+  // The count-in of a game that resumes is part of that game; a new game's is not.
+  const live = room.phase === 'playing' || (room.phase === 'countdown' && room.countdown?.resuming === true);
+  if (!live || !game) return reject(ctx, m.id, 'RESIGN', 'not_playing');
   if (p.gameId !== game.id) return reject(ctx, m.id, 'RESIGN', 'wrong_game');
   const seat = seatOf(d, m.id);
   if (!seat) return reject(ctx, m.id, 'RESIGN', 'not_seated');
@@ -473,8 +475,8 @@ export const handleClearSeat = (d: EngineState, m: Member, seat: Seat, ctx: Ctx)
 /**
  * The host's fix for a room that has gone wrong in real time: anyone but the
  * host can be sent out, seated or not, connected or stuck reconnecting. A
- * seated player's game pauses as if they had left, so a kick never decides a
- * result. The kicked member may come back through the invite link as a new
+ * seated player's game pauses as if they had left, so a kick never makes them
+ * lose. In a ranked game past its first moves the host resigns first (leavingRule.ts). The kicked member may come back through the invite link as a new
  * member.
  */
 export const handleKickMember = (d: EngineState, m: Member, targetId: string, ctx: Ctx): void => {
@@ -714,8 +716,9 @@ export const handleRatingReport = (d: EngineState, m: Member, p: IntentPayloads[
 export const handleLeaveRoom = (d: EngineState, m: Member, ctx: Ctx): void => {
   if (m.isHost) return reject(ctx, m.id, 'LEAVE_ROOM', 'host_cannot_leave');
   const seat = seatOf(d, m.id);
-  // Leaving pauses the game and opens the seat. It never produces a result:
-  // no path may hand a win to, or take one from, a player who walked away.
+  // Leaving pauses the game and opens the seat. It produces no result here:
+  // where leaving loses a ranked game, the leaver's own device resigns first
+  // (leavingRule.ts), so the host cannot make anybody lose by saying they left.
   if (seat) vacateSeat(d, seat, 'left', ctx);
   removeMember(d, m.id, ctx);
   ctx.events.push({ kind: 'close', memberId: m.id });

@@ -48,7 +48,7 @@ const setup = (winner: 'X' | 'O') => {
   let notes: Record<string, string> = {};
   const seatNotices: unknown[] = [];
   const state = {
-    mirror: room, memberId: 'm-me', games: new Map([[game.id, game]]), resultClocks: new Map(), handled: new Set<string>(), ratedRefreshed: new Set<string>(), terminal: false,
+    mirror: room, memberId: 'm-me', games: new Map([[game.id, game]]), resultClocks: new Map(), handled: new Set<string>(), ratedRefreshed: new Set<string>(), settledHere: new Set<string>(), terminal: false,
   };
   const reports: unknown[] = [];
   const ratings = createRoomRatings({

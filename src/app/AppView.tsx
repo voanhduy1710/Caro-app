@@ -41,6 +41,8 @@ import type { PairSource } from '../features/pairing/usePairHost';
 import { isConfirmedRematch, rematchNeedsConfirm } from '../features/pairing/practiceSnapshot';
 import type { PracticeMatchViewProps, PracticeRematchOptions } from './PracticeMatchView';
 import { parseRoomCode } from '../features/room/protocol';
+import { LEAVE_COUNTS_FROM_MOVES } from '../features/room/leavingRule';
+import { isRatedGame } from '../features/room/roomAccount';
 import { useIsOrca } from '../features/theme/uiStyle';
 import { cn } from '../shared/ui/cn';
 import { OrcaTitlebar } from './shell/OrcaTitlebar';
@@ -764,6 +766,14 @@ export const App: React.FC = () => {
 
   /* ------------------------ Orca shell: actions & tabs ---------------------- */
 
+  // What leaving the room costs, as the dialog shows it (see features/room/leavingRule.ts).
+  const { leaveCounts } = room;
+  const leaveWarning = (otherwise: string) => {
+    if (leaveCounts) return room.isHost ? `${otherwise} ${t('room.leave.losesNow')}` : t('room.leave.losesNow');
+    const rated = room.state && room.state.phase !== 'ended' && room.mySeat && isRatedGame(room.state);
+    return rated ? `${otherwise} ${t('room.leave.rule', { moves: LEAVE_COUNTS_FROM_MOVES })}` : otherwise;
+  };
+
   /**
    * One room or match at a time. The Orca lobby and sidebar stay reachable
    * during a game, so starting something else asks first and then leaves the
@@ -774,12 +784,11 @@ export const App: React.FC = () => {
     if (roomActive) {
       setConfirmSpec({
         title: t('home.switchSessionTitle'),
-        body: room.isHost ? t('home.switchSessionBodyHost') : t('home.switchSessionBodyRoom'),
+        body: leaveWarning(t(room.isHost ? 'home.switchSessionBodyHost' : 'home.switchSessionBodyRoom')),
         confirmLabel: t('home.switchSessionConfirm'),
         tone: 'danger',
         onConfirm: () => {
-          room.leaveRoom();
-          proceed();
+          if (room.leaveRoom(leaveCounts)) proceed();
         },
       });
       return;
@@ -967,7 +976,7 @@ export const App: React.FC = () => {
   const playNowFromHistory = () => {
     setHistoryOpen(false);
     if (roomActive) {
-      setConfirmSpec({ title: t('home.leaveRoomBotTitle'), body: room.isHost ? t('home.leaveRoomBotBodyHost') : t('home.leaveRoomBotBodyGuest'), confirmLabel: t('home.leaveRoomBotConfirm'), tone: 'danger', onConfirm: handleStartAiMode });
+      setConfirmSpec({ title: t('home.leaveRoomBotTitle'), body: leaveWarning(t(room.isHost ? 'home.leaveRoomBotBodyHost' : 'home.leaveRoomBotBodyGuest')), confirmLabel: t('home.leaveRoomBotConfirm'), tone: 'danger', onConfirm: () => { if (room.leaveRoom(leaveCounts)) handleStartAiMode(); } });
     } else handleStartAiMode();
   };
 
