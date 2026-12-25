@@ -1,6 +1,6 @@
 # Task list
 
-## 2026-12-25 — repairs from the review (branch fix/review-1225, not pushed, not deployed)
+## 2026-12-25 — repairs from the review (live since 2026-12-25 16:40)
 - ✅ 0. Checks for all points: type check clean, lint of the source without errors, 479 tests passed (1 skipped), build fine, simulated two-player rooms, changed screens looked at (1280 and 320 px, light and dark, Default and Orca). Not tried: two real browsers against the live server, a real phone, the Spreadsheet disguise
 - ✅ 1. Old default password value removed from this file, the plan and the auth rules test (git history not rewritten)
 - ✅ 2. Local test server never hands out .mcp.json: tried with a dummy file, 5 address forms, all refused (403)
@@ -12,13 +12,13 @@
 - ✅ 8. Time without your own internet does not count towards claiming a win (tests + simulation: the offline side can no longer claim, the online side still can)
 - ✅ 9. Seat tickets: time limit, stop at a final refusal, notice during the game, more tries at the end (tests + simulation; the simulation found that the late tries did not ask for a missing own ticket again, fixed)
 - ✅ 10. Owner decision: leaving a ranked game is a loss from the 9th stone on; lobby and every leave dialog say so (tests, simulation, also old against new version, and screens)
-- ⚠️ 11. Owner decision: at 60 points gained in a day between two players, no gain and no loss for both: submit-match + migration 20261225000100 (tests; SQL tried in a throwaway local database). Not live: both have to go live together
+- ✅ 11. Owner decision: at 60 points gained in a day between two players, no gain and no loss for both: submit-match + migration 20261225000100 (tests; SQL tried in a throwaway local database). Migration applied to Supabase and submit-match v9 deployed on 2026-12-25
 - ✅ 12. A failed profile read no longer shows a new player with 1200 points; it is asked again until it works (tests)
 - ✅ 13. History: a game older than the server's page is no longer called unconfirmed; 50 instead of 20 online games (tests)
 - ❌ 14. Not done: "I am here" sign to the server for a host whose browser is gone (second step of review problem 2)
 - ✅ 15. Second review: with 9 or more stones on a ranked board, nobody can kick, clear the seat or become a viewer while the other player is away; the win is claimed instead (tests drive the real room actions, simulation with refresh and lost connection)
 - ✅ 16. Second review: texts and both README files say what leaving means while the other player is away; after two minutes leaving claims the win (tests, simulation, screens at 320 px)
-- ⚠️ 17. Second review: a database error is no longer a final refusal of a seat ticket; seat-ticket answers 500 and the client asks again (tests). Not live: seat-ticket has to be deployed
+- ✅ 17. Second review: a database error is no longer a final refusal of a seat ticket; seat-ticket answers 500 and the client asks again (tests). seat-ticket v4 deployed on 2026-12-25
 - ✅ 18. Second review: when the profile cannot be loaded, a refresh goes back into the room after 10 seconds with the login alone, without showing 1200 points (tests, simulation, tried in the browser against a dummy server)
 - ✅ 19. Second review: asked again unless the player was told that leaving is a loss; a second tab keeps the key to return to the seat; unused text removed (tests)
 - ✅ 20. Second review: a player's own internet is also checked during the count-in, and no win can be claimed, by button or by leaving, before a fresh check has answered (tests)
