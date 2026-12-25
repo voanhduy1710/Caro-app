@@ -67,7 +67,9 @@ Deno.serve(async (req: Request) => {
   if (!callerId) return json({ error: 'Sign in to hold a seat ticket' }, 401);
 
   // Only registered players have a rating at stake, so only they need a ticket.
-  const { data: profile } = await admin.from('gomoku_users').select('uid').eq('uid', callerId).maybeSingle();
+  // A read that failed says nothing about the player: 500, so the client asks again.
+  const { data: profile, error: profileError } = await admin.from('gomoku_users').select('uid').eq('uid', callerId).maybeSingle();
+  if (profileError) return json({ error: 'Could not read the player' }, 500);
   if (!profile) return json({ error: 'Only a registered player holds a seat ticket', code: 'caller_not_rated' }, 403);
 
   const readTickets = async () => {

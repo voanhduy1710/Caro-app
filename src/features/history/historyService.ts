@@ -334,8 +334,12 @@ export type SeatTicketOutcome =
 const SEAT_TICKET_TIMEOUT_MS = 10_000;
 const TICKET_LOG_KEY = 'caro_ticket_log';
 const TICKET_LOG_LENGTH = 20;
-/** A bad request, a guest or unregistered account, a seat someone else holds. A missing session (401) may come back. */
-const FINAL_REFUSALS = new Set([400, 403, 409]);
+/**
+ * A bad request, or a seat someone else holds. A missing session (401) may come
+ * back, and so may the player's record (403): the server also answered 403 when
+ * it merely failed to read it, and a new account's record can arrive late.
+ */
+const FINAL_REFUSALS = new Set([400, 409]);
 
 /** Keeps the last few failures on this device, so a game that was not rated can be explained afterwards. */
 const logTicketTrouble = (gameId: string, what: string) => {

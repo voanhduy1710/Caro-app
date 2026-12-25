@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { HISTORY_LENGTH, onlyOnThisDevice, pendingBelongsTo, resendPendingRatedResults, submitRatedResult, worthKeeping } from './historyService';
+import { HISTORY_LENGTH, onlyOnThisDevice, pendingBelongsTo, requestSeatTicket, resendPendingRatedResults, submitRatedResult, worthKeeping } from './historyService';
 import type { PendingRatedResult, RatedResultBody } from './historyService';
 import type { MatchRecord } from './types';
 
@@ -111,5 +111,22 @@ describe('games only this device knows', () => {
     const practice = game(1, { id: 'p1', mode: 'ai', gameId: undefined });
     expect(onlyOnThisDevice([practice], page(10, HISTORY_LENGTH), [])).toEqual([practice]);
     expect(onlyOnThisDevice([practice], [], [practice])).toEqual([]);
+  });
+});
+
+describe('requestSeatTicket', () => {
+  const answers = async (status: number) => {
+    const answer = status === 200 ? { data: { ok: true }, error: null } : { data: null, error: { context: { status, json: async () => ({ code: 'some_code' }) } } };
+    vi.spyOn(fake.client.functions, 'invoke').mockResolvedValueOnce(answer as never);
+    return (await requestSeatTicket('game-0001', 'X', 'ROOM01')).status;
+  };
+
+  it('takes only a bad request or a seat held by someone else as final', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await answers(200)).toBe('ok');
+    expect([await answers(400), await answers(409)]).toEqual(['refused', 'refused']);
+    // 403 is also what a server gave that could not read the player's record.
+    expect([await answers(401), await answers(403), await answers(500), await answers(503)]).toEqual(['failed', 'failed', 'failed', 'failed']);
+    warn.mockRestore();
   });
 });
