@@ -191,10 +191,12 @@ export const createRoomRatings = ({ state, userRef, handlersRef, sendIntent, set
         outcome = await submitRatedResult(body);
       }
     }
-    // The other device makes its own last try now, so the missing ticket may still come.
+    // The missing ticket may still come: the other device makes its own last
+    // tries now, and this one asks again if the missing ticket is its own.
     for (let attempt = 0; missesATicket(outcome) && attempt < OTHER_SEAT_TRIES; attempt += 1) {
       setRatingNote(result.gameId, t('room.rate.waitingSeats'));
       await wait(OTHER_SEAT_WAIT_MS);
+      if (seat !== 'T' && tickets.ageMs(result.gameId, seat) === null) await tickets.settle({ gameId: result.gameId, seat, roomId, doubleDown: result.doubleDown === true });
       outcome = await submitRatedResult(body);
     }
     switch (outcome.status) {

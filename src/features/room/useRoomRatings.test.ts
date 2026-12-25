@@ -127,6 +127,19 @@ describe('reporting a rated game', () => {
     expect(note()).toMatch(/^Rating pending/);
   });
 
+  it('asks again for its own ticket while it waits', async () => {
+    service.requestSeatTicket.mockResolvedValue({ status: 'failed', why: 'http_500' });
+    submits({ status: 'refused', code: 'caller_would_gain' }, { status: 'pending_claim', confirmAfter: null });
+    const { end, note } = setup('X');
+    end();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(service.requestSeatTicket).toHaveBeenCalledTimes(1);
+    service.requestSeatTicket.mockResolvedValue({ status: 'ok' });
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(service.requestSeatTicket).toHaveBeenCalledTimes(2);
+    expect(note()).toMatch(/^Rating pending: recorded/);
+  });
+
   it('gives the other player\'s ticket half a minute, then says what is missing', async () => {
     service.requestSeatTicket.mockResolvedValue({ status: 'ok' });
     submits({ status: 'refused', code: 'caller_would_gain' });
